@@ -7,12 +7,15 @@
 - [x] Tạo `data/classes.json`, `data/zones.json`, `data/items.json`, `scripts/core/data_loader.gd` và đăng ký autoload `DataLoader` trong `project.godot`
 
 ## Đang làm dở
-- Chưa có (sẵn sàng tiếp tục Phase 1 — Core Loop).
+- Đã tạo xong nội dung nháp 2 file:
+  - `scripts/core/save_manager.gd` (lưu/tải JSON nguyên tử tại `user://save_data.json` qua file `.tmp` + rename)
+  - `scripts/core/game_manager.gd` (quản lý runtime state khớp format `PLAN.md`, tự lưu khi Android pause/close)
+- **Chưa làm:** chưa đăng ký autoload `SaveManager` và `GameManager` trong `project.godot`, chưa rà soát kỹ / kiểm thử runtime.
 
 ## Bước tiếp theo duy nhất
-- Tạo `scripts/core/save_manager.gd` và `scripts/core/game_manager.gd` (đăng ký autoload) theo đúng định dạng `user://save_data.json` trong `PLAN.md`.
+- Rà soát `scripts/core/save_manager.gd` và `scripts/core/game_manager.gd`, sau đó đăng ký autoload `SaveManager` và `GameManager` (sau `DataLoader`) trong `project.godot`.
 
 ## Lỗi / Ghi chú cần lưu ý
-- Đã kiểm tra hợp lệ cú pháp JSON và tham chiếu chéo `item_id` giữa `zones.json` và `items.json` bằng Python.
+- Phiên trước tạm ngưng và bàn giao sớm theo yêu cầu khi đang làm dở bước đăng ký autoload.
 - Môi trường VM không có `godot`/`godot4`, chưa chạy kiểm thử runtime GDScript trực tiếp.
-- Quota còn khoảng ~20% khi bắt đầu task này; bàn giao sạch trên `origin/main` để phiên sau tiếp tục ngay.
+- Lưu ý trong `save_manager.gd`: kiểm tra lại `dir.rename(abs_tmp, abs_target)` / `dir.remove(abs_target)` (đảm bảo dùng đường dẫn tương đối `user://` hoặc static `DirAccess.rename_absolute`/`remove_absolute` cho chắc trên Android).
