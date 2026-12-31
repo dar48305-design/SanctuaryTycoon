@@ -1,0 +1,207 @@
+class_name CharacterBase
+extends Node2D
+
+## Placeholder 2D character entity driven by StateMachine and synced with GameManager.
+
+const CLASS_COLORS := {
+	"nun": Color(0.32, 0.56, 0.92, 1.0),
+	"saint": Color(0.95, 0.78, 0.28, 1.0),
+	"priest": Color(0.68, 0.42, 0.88, 1.0)
+}
+
+const CLASS_BADGES := {
+	"nun": "N",
+	"saint": "S",
+	"priest": "P"
+}
+
+const LOW_STAMINA_RATIO := 0.14
+const ARRIVE_DISTANCE := 18.0
+
+var char_id: String = ""
+var class_id: String = "nun"
+var level: int = 1
+var assigned_zone: int = 0
+var active_area: int = 0
+var stamina: float = 100.0
+var hp: float = 100.0
+var target_believer: BelieverEntity = null
+var pending_loot: Array = []
+var world: Node = null
+
+var _state_label_text: String = "IDLE"
+var _bounce_tween: Tween = null
+
+@onready var body_rect: ColorRect = $BodyRect
+@onready var badge_label: Label = $BodyRect/BadgeLabel
+@onready var name_label: Label = $InfoLabel
+@onready var hp_bar: ProgressBar = $HpBar
+@onready var stamina_bar: ProgressBar = $StaminaBar
+@onready var state_machine: StateMachine = $StateMachine
+
+
+func setup(p_char_id: String, p_world: Node) -> void:
+	char_id = p_char_id
+	world = p_world
+	sync_from_save()
+	active_area = assigned_zone
+	_apply_visuals()
+	if state_machine != null:
+		state_machine.setup(self)
+	_update_bars()
+
+
+func sync_from_save() -> void:
+	var entry := GameManager.get_character(char_id)
+	if entry.is_empty():
+		return
+	class_id = str(entry.get("class", "nun"))
+	level = maxi(1, int(entry.get("level", 1)))
+	assigned_zone = int(entry.get("current_zone", 0))
+	var eff := get_effective_stats()
+	var max_stam := float(eff.get("max_stamina", 100.0))
+	var max_hp := float(eff.get("max_hp", 100.0))
+	stamina = clampf(float(entry.get("stamina", max_stam)), 0.0, max_stam)
+	if hp <= 0.0 or hp > max_hp:
+		hp = max_hp
+	_apply_visuals()
+	_update_bars()
+
+
+func on_zone_assigned(new_zone: int) -> void:
+	assigned_zone = new_zone
+	target_believer = null
+	if state_machine == null:
+		return
+	if assigned_zone == 0:
+		if active_area != 0:
+			state_machine.transition_to("RETURN_TO_CHURCH")
+		elif stamina < get_max_stamina() * 0.98:
+			state_machine.transition_to("REST")
+		else:
+			state_machine.transition_to("IDLE")
+	else:
+		# Allow immediate dispatch when stamina >= 25%; otherwise finish resting first.
+		if get_stamina_ratio() >= 0.25:
+			state_machine.transition_to("MOVE_TO_ZONE")
+
+
+func _process(delta: float) -> void:
+	if state_machine != null:
+		state_machine.update(delta)
+
+
+func get_effective_stats() -> Dictionary:
+	var buff_zone := active_area if active_area > 0 else assigned_zone
+	var priest_buff := GameManager.get_priest_buff_multiplier(buff_zone) if buff_zone > 0 else 1.0
+	return GameManager.get_character_effective_stats(char_id, priest_buff)
+
+
+func get_max_stamina() -> float:
+	return maxf(1.0, float(get_effective_stats().get("max_stamina", 100.0)))
+
+
+func get_max_hp() -> float:
+	return maxf(1.0, float(get_effective_stats().get("max_hp", 100.0)))
+
+
+func get_stamina_ratio() -> float:
+	return stamina / get_max_stamina()
+
+
+func is_stamina_low() -> bool:
+	return get_stamina_ratio() <= LOW_STAMINA_RATIO
+
+
+func get_purify_range() -> float:
+	return float(get_effective_stats().get("purify_range", 75.0))
+
+
+func get_area_exit_point() -> Vector2:
+	if world == null:
+		return position
+	if active_area == 0:
+		return world.get_church_gate_point() as Vector2
+	return world.get_zone_exit_point(active_area) as Vector2
+
+
+func has_valid_target() -> bool:
+	return is_instance_valid(target_believer) and not target_believer.is_purified and target_believer.zone_id == active_area
+
+
+func has_pending_loot() -> bool:
+	return not pending_loot.is_empty()
+
+
+func move_toward_point(target_pos: Vector2, delta: float, speed_mult: float = 1.0) -> bool:
+	var to_target := target_pos - position
+	var dist := to_target.length()
+	if dist <= ARRIVE_DISTANCE:
+		position = target_pos
+		return true
+	var speed := float(get_effective_stats().get("move_speed", 180.0)) * speed_mult
+	var step := minf(dist, speed * delta)
+	position += to_target.normalized() * step
+	return dist - step <= ARRIVE_DISTANCE
+
+
+func consume_stamina(amount: float) -> void:
+	stamina = maxf(0.0, stamina - amount)
+	GameManager.set_character_stamina(char_id, stamina)
+	_update_bars()
+
+
+func restore_stamina(amount: float) -> void:
+	stamina = minf(get_max_stamina(), stamina + amount)
+	GameManager.set_character_stamina(char_id, stamina)
+	_update_bars()
+
+
+func restore_hp(amount: float) -> void:
+	hp = minf(get_max_hp(), hp + amount)
+	_update_bars()
+
+
+func set_state_display(state_name: String) -> void:
+	_state_label_text = state_name
+	_update_info_label()
+
+
+func get_state_name() -> String:
+	return state_machine.current_state_name if state_machine != null else _state_label_text
+
+
+func play_action_bounce() -> void:
+	if body_rect == null:
+		return
+	if _bounce_tween != null and _bounce_tween.is_valid():
+		_bounce_tween.kill()
+	body_rect.scale = Vector2(1.16, 0.88)
+	_bounce_tween = create_tween()
+	_bounce_tween.tween_property(body_rect, "scale", Vector2.ONE, 0.18)
+
+
+func _apply_visuals() -> void:
+	if body_rect == null:
+		return
+	body_rect.color = CLASS_COLORS.get(class_id, Color(0.5, 0.5, 0.8, 1.0))
+	if badge_label != null:
+		badge_label.text = str(CLASS_BADGES.get(class_id, "?"))
+	_update_info_label()
+
+
+func _update_info_label() -> void:
+	if name_label == null:
+		return
+	var cls_data := DataLoader.get_class_data(class_id)
+	var cls_name := str(cls_data.get("name", class_id.capitalize()))
+	name_label.text = "%s Lv.%d\n%s" % [cls_name, level, _state_label_text]
+
+
+func _update_bars() -> void:
+	if hp_bar != null:
+		hp_bar.max_value = get_max_hp()
+		hp_bar.value = hp
+	if stamina_bar != null:
+		stamina_bar.max_value = get_max_stamina()
+		stamina_bar.value = stamina
