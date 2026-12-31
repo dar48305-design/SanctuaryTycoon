@@ -42,10 +42,16 @@ func refresh() -> void:
 		if typeof(c) == TYPE_DICTIONARY and int(c.get("current_zone", 0)) == 0:
 			resting_count += 1
 	var priest_bonus_pct := int(round((GameManager.get_priest_buff_multiplier(1) - 1.0) * 100.0))
-	status_label.text = "Nhân sự: %d/%d  •  Tại Nhà thờ: %d  •  Buff Linh mục (Bãi 1): +%d%%" % [
+	var main_bonus_pct := (GameManager.get_church_level("main") - 1) * 12
+	var inf_bonus_pct := (GameManager.get_church_level("infirmary") - 1) * 25
+	var altar_bonus_pct := (GameManager.get_church_level("altar") - 1) * 12
+	status_label.text = "Nhân sự: %d/%d • Nghỉ: %d • Thưởng: +%d%% • Hồi: +%d%% • Tịnh: +%d%% (LM +%d%%)" % [
 		total_chars,
 		max_roster,
 		resting_count,
+		main_bonus_pct,
+		inf_bonus_pct,
+		altar_bonus_pct,
 		priest_bonus_pct
 	]
 

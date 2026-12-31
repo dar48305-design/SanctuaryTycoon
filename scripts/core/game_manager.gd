@@ -397,7 +397,7 @@ func _create_character_entry(char_id: String, class_id: String, level: int, zone
 func _normalize_character(entry: Dictionary) -> Dictionary:
 	var class_id := str(entry.get("class", "nun"))
 	var level := maxi(1, int(entry.get("level", 1)))
-	var fallback := _create_character_entry(str(entry.get("id", "char_01")), class_id, level, int(entry.get("current_zone", 0)))
+	var fallback: Dictionary = _create_character_entry(str(entry.get("id", "char_01")), class_id, level, int(entry.get("current_zone", 0)))
 	var stats: Dictionary = fallback["stats"]
 	var raw_stats: Variant = entry.get("stats", {})
 	if typeof(raw_stats) == TYPE_DICTIONARY:

@@ -83,7 +83,7 @@ func play_sfx(sfx_name: String, volume_db: float = -4.0) -> void:
 	var stream := get_sfx_stream(sfx_name)
 	if stream == null:
 		return
-	var player := _sfx_players[_next_player_idx]
+	var player: AudioStreamPlayer = _sfx_players[_next_player_idx]
 	_next_player_idx = (_next_player_idx + 1) % _sfx_players.size()
 	player.stream = stream
 	player.volume_db = volume_db

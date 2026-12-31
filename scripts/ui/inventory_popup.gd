@@ -120,7 +120,7 @@ func _refresh_equipped() -> void:
 		var data := DataLoader.get_item_data(item_id)
 		var item_name := str(data.get("name", item_id))
 		var rarity := str(data.get("rarity", "common"))
-		var effect_text := _format_item_effect(data.get("effect", {}))
+		var effect_text: String = _format_item_effect(data.get("effect", {}))
 
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
@@ -153,7 +153,7 @@ func _build_item_row(item_id: String, qty: int) -> Control:
 	var rarity := str(data.get("rarity", "common"))
 	var sell_value := int(data.get("sell_value", 5))
 	var desc := str(data.get("description", ""))
-	var effect_text := _format_item_effect(data.get("effect", {}))
+	var effect_text: String = _format_item_effect(data.get("effect", {}))
 
 	var card := PanelContainer.new()
 	var margin := MarginContainer.new()
