@@ -50,6 +50,9 @@ text = "N"
 horizontal_alignment = 1
 vertical_alignment = 1
 
+[node name="Sprite" type="Sprite2D" parent="."]
+visible = false
+
 [node name="InfoLabel" type="Label" parent="."]
 offset_left = -90.0
 offset_top = 40.0

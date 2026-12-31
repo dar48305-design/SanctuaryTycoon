@@ -10,13 +10,14 @@
 - [x] Tạo 3 manager trong `scripts/managers/`: `inventory_manager.gd`, `wave_spawner.gd`, `zone_manager.gd`
 - [x] Hoàn thiện UI mobile & ghép scene: `church_view.tscn/gd`, `zone_view.tscn/gd`, `dispatch_popup.tscn/gd`, `inventory_popup.tscn/gd`, `main_controller.gd`, `scenes/main/main.tscn`
 - [x] Chạy audit tĩnh lần 1 (3 JSON, 7 `.tscn`, 21 `.gd`) — 0 lỗi thực tế
-- [x] Bổ sung khu "Đang trang bị" + nút **Tháo (Unequip)**, hiển thị hiệu ứng vật phẩm trong `inventory_popup.tscn/gd` và dòng chỉ số hiệu dụng trong `dispatch_popup.gd`
+- [x] Bổ sung khu "Đang trang bị" + nút **Tháo (Unequip)**, hiển thị hiệu ứng vật phẩm và dòng chỉ số hiệu dụng nhân vật
+- [x] Tạo autoload `LocalAssetLoader` (`scripts/core/local_asset_loader.gd`) đọc tùy chọn sprite PNG & SFX OGG/MP3 từ `local_assets/` với fallback placeholder; thêm `CPUParticles2D` khi tịnh hóa, hiệu ứng sóng AoE, floating loot text và node `Sprite2D` tùy chọn
 
 ## Đang làm dở
 - Chưa có.
 
 ## Bước tiếp theo duy nhất
-- Tạo `scripts/core/local_asset_loader.gd` (đọc tùy chọn sprite/SFX từ `local_assets/` với fallback placeholder), tích hợp `CPUParticles2D`/tween/floating text khi thanh tẩy & nhặt loot trong `zone_manager.gd`, `character_base.gd`, `believer.gd`.
+- Thêm QoL mobile trên HUD (nút tốc độ `1x/2x`, nút bật/tắt âm thanh `SFX`, badge đếm nhân vật trên 4 tab `BottomNavBar`), viết hướng dẫn build APK `ANDROID_BUILD.md` và chạy audit tĩnh lần cuối.
 
 ## Lỗi / Ghi chú cần lưu ý
-- Môi trường VM không có `godot`/`godot4`, chưa chạy kiểm thử runtime GDScript trực tiếp (sẽ chạy lại audit tĩnh sau khi hoàn tất các task).
+- Môi trường VM không có `godot`/`godot4`, chưa chạy kiểm thử runtime GDScript trực tiếp (sẽ chạy audit tĩnh cuối sau khi hoàn tất QoL).

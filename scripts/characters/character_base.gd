@@ -31,9 +31,11 @@ var world: Node = null
 
 var _state_label_text: String = "IDLE"
 var _bounce_tween: Tween = null
+var _base_sprite_scale: Vector2 = Vector2.ONE
 
 @onready var body_rect: ColorRect = $BodyRect
 @onready var badge_label: Label = $BodyRect/BadgeLabel
+@onready var sprite: Sprite2D = $Sprite
 @onready var name_label: Label = $InfoLabel
 @onready var hp_bar: ProgressBar = $HpBar
 @onready var stamina_bar: ProgressBar = $StaminaBar
@@ -172,13 +174,18 @@ func get_state_name() -> String:
 
 
 func play_action_bounce() -> void:
-	if body_rect == null:
+	var target: Node = sprite if (sprite != null and sprite.visible) else body_rect
+	if target == null:
 		return
 	if _bounce_tween != null and _bounce_tween.is_valid():
 		_bounce_tween.kill()
-	body_rect.scale = Vector2(1.16, 0.88)
+	var base_scale: Vector2 = _base_sprite_scale if target == sprite else Vector2.ONE
+	if target == sprite:
+		sprite.scale = Vector2(base_scale.x * 1.16, base_scale.y * 0.88)
+	else:
+		body_rect.scale = Vector2(1.16, 0.88)
 	_bounce_tween = create_tween()
-	_bounce_tween.tween_property(body_rect, "scale", Vector2.ONE, 0.18)
+	_bounce_tween.tween_property(target, "scale", base_scale, 0.18)
 
 
 func _apply_visuals() -> void:
@@ -187,6 +194,21 @@ func _apply_visuals() -> void:
 	body_rect.color = CLASS_COLORS.get(class_id, Color(0.5, 0.5, 0.8, 1.0))
 	if badge_label != null:
 		badge_label.text = str(CLASS_BADGES.get(class_id, "?"))
+
+	if sprite != null:
+		var tex := LocalAssetLoader.get_texture("sprites/%s.png" % class_id)
+		if tex != null:
+			sprite.texture = tex
+			var max_dim := maxf(1.0, maxf(float(tex.get_width()), float(tex.get_height())))
+			var s := 78.0 / max_dim
+			_base_sprite_scale = Vector2(s, s)
+			sprite.scale = _base_sprite_scale
+			sprite.visible = true
+			body_rect.visible = false
+		else:
+			sprite.visible = false
+			body_rect.visible = true
+
 	_update_info_label()
 
 

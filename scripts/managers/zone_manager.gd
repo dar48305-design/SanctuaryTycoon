@@ -253,6 +253,7 @@ func apply_purify_pulse(
 
 	var targets: Array = [primary_target]
 	if aoe_radius > 0.0:
+		_spawn_aoe_pulse(zone_id, primary_target.position, aoe_radius, character.class_id)
 		var list: Array = _believers_by_zone.get(zone_id, [])
 		for b in list:
 			if not is_instance_valid(b) or b == primary_target:
@@ -276,6 +277,28 @@ func apply_purify_pulse(
 		_prune_believers(zone_id)
 		_emit_zone_stats(zone_id)
 	return purified_count
+
+
+func _spawn_aoe_pulse(zone_id: int, center: Vector2, radius: float, class_id: String) -> void:
+	var layer: Node2D = _zone_loot_layers.get(zone_id, null)
+	if layer == null:
+		return
+	var ring := ColorRect.new()
+	var base_color := Color(0.98, 0.84, 0.32, 0.35) if class_id == "saint" else Color(0.74, 0.48, 0.96, 0.30)
+	var diameter := radius * 1.4
+	ring.color = base_color
+	ring.size = Vector2(diameter, diameter)
+	ring.position = center - Vector2(diameter * 0.5, diameter * 0.5)
+	ring.pivot_offset = Vector2(diameter * 0.5, diameter * 0.5)
+	ring.scale = Vector2(0.35, 0.35)
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(ring)
+	var tw := ring.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(ring, "scale", Vector2.ONE, 0.28)
+	tw.tween_property(ring, "modulate:a", 0.0, 0.30)
+	tw.set_parallel(false)
+	tw.tween_callback(ring.queue_free)
 
 
 func _queue_loot_drop(character: CharacterBase, zone_id: int, believer: BelieverEntity) -> void:
@@ -336,7 +359,29 @@ func collect_loot_packet(_character: CharacterBase, zone_id: int, packet: Dictio
 	var summary := "+%dV +%dTN +%dNL" % [gold, faith, mats]
 	if not items.is_empty():
 		summary += " (+%d đồ)" % items.size()
+	var loot_pos: Vector2 = packet.get("position", GATE_POINT)
+	_spawn_floating_text(zone_id, loot_pos, summary)
+	LocalAssetLoader.play_sfx("loot")
 	loot_collected.emit(zone_id, summary)
+
+
+func _spawn_floating_text(zone_id: int, pos: Vector2, text: String) -> void:
+	var layer: Node2D = _zone_loot_layers.get(zone_id, null)
+	if layer == null:
+		return
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.position = pos + Vector2(-70.0, -34.0)
+	lbl.add_theme_font_size_override("font_size", 22)
+	lbl.add_theme_color_override("font_color", Color(1.0, 0.92, 0.45, 1.0))
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(lbl)
+	var tw := lbl.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(lbl, "position:y", lbl.position.y - 56.0, 0.9)
+	tw.tween_property(lbl, "modulate:a", 0.0, 0.9)
+	tw.set_parallel(false)
+	tw.tween_callback(lbl.queue_free)
 
 
 func get_church_rest_point(char_id: String) -> Vector2:
