@@ -1,0 +1,133 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/church_view.gd" id="1_church"]
+
+[node name="ChurchView" type="VBoxContainer"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 16
+script = ExtResource("1_church")
+
+[node name="InfoPanel" type="ColorRect" parent="."]
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+color = Color(0.58, 0.46, 0.22, 1)
+
+[node name="InfoMargin" type="MarginContainer" parent="InfoPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_right = 18
+
+[node name="StatusLabel" type="Label" parent="InfoPanel/InfoMargin"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Nhân sự: 1/5  •  Tại Nhà thờ: 1  •  Buff Linh mục: +0%"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ArenaBox" type="ColorRect" parent="."]
+clip_contents = true
+layout_mode = 2
+size_flags_vertical = 3
+color = Color(0.28, 0.24, 0.16, 1)
+
+[node name="FloorTitle" type="Label" parent="ArenaBox"]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 18.0
+offset_bottom = 66.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(0.95, 0.88, 0.65, 0.55)
+theme_override_font_sizes/font_size = 30
+text = "NHÀ THỜ — KHU NGHỈ NGƠI & HỒI THỂ LỰC"
+horizontal_alignment = 1
+
+[node name="GateMarker" type="ColorRect" parent="ArenaBox"]
+offset_left = 400.0
+offset_top = 700.0
+offset_right = 560.0
+offset_bottom = 738.0
+color = Color(0.85, 0.72, 0.38, 0.85)
+
+[node name="GateLabel" type="Label" parent="ArenaBox/GateMarker"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.14, 0.1, 0.05, 1)
+theme_override_font_sizes/font_size = 20
+text = "CỔNG RA"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ActorLayer" type="Node2D" parent="ArenaBox"]
+
+[node name="UpgradeLabel" type="Label" parent="."]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.85, 0.5, 1)
+theme_override_font_sizes/font_size = 24
+text = "Nâng cấp công trình"
+
+[node name="UpgradeRow" type="HBoxContainer" parent="."]
+custom_minimum_size = Vector2(0, 108)
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="BtnUpgradeMain" type="Button" parent="UpgradeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 23
+text = "Chính điện Lv.1\n80V"
+
+[node name="BtnUpgradeInfirmary" type="Button" parent="UpgradeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 23
+text = "Bệnh xá Lv.1\n80V"
+
+[node name="BtnUpgradeAltar" type="Button" parent="UpgradeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 23
+text = "Bàn thờ Lv.1\n80V"
+
+[node name="RecruitLabel" type="Label" parent="."]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.86, 0.98, 1)
+theme_override_font_sizes/font_size = 24
+text = "Tuyển nhân vật"
+
+[node name="RecruitRow" type="HBoxContainer" parent="."]
+custom_minimum_size = Vector2(0, 104)
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="BtnRecruitNun" type="Button" parent="RecruitRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 24
+text = "+ Nữ tu\n50V"
+
+[node name="BtnRecruitPriest" type="Button" parent="RecruitRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 24
+text = "+ Linh mục\n120V"
+
+[node name="BtnRecruitSaint" type="Button" parent="RecruitRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 24
+text = "+ Thánh nữ\n150V"
