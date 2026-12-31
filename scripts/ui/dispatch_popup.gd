@@ -120,6 +120,19 @@ func _build_character_card(entry: Dictionary) -> Control:
 	btn_lv.pressed.connect(func() -> void: _on_level_up(char_id, cls_name))
 	top_row.add_child(btn_lv)
 
+	var stats_lbl := Label.new()
+	stats_lbl.add_theme_font_size_override("font_size", 20)
+	stats_lbl.add_theme_color_override("font_color", Color(0.78, 0.84, 0.92, 1.0))
+	var aoe_val := int(round(float(eff.get("aoe_radius", 0.0))))
+	var aoe_str := " • AoE: %d" % aoe_val if aoe_val > 0 else ""
+	stats_lbl.text = "Thanh tẩy: %.1f%s • Tốc độ: %.0f • Hồi: %.1f/s" % [
+		float(eff.get("purify_power", 15.0)),
+		aoe_str,
+		float(eff.get("move_speed", 180.0)),
+		float(eff.get("rest_rate", 14.0))
+	]
+	vbox.add_child(stats_lbl)
+
 	var stam_bar := ProgressBar.new()
 	stam_bar.custom_minimum_size = Vector2(0.0, 22.0)
 	stam_bar.max_value = max_stam

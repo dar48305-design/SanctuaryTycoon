@@ -10,6 +10,8 @@ var _selected_char_id: String = ""
 
 @onready var btn_close: Button = $Panel/Margin/VBox/HeaderRow/BtnClose
 @onready var char_selector: OptionButton = $Panel/Margin/VBox/TargetRow/CharOption
+@onready var equipped_title: Label = $Panel/Margin/VBox/EquippedTitle
+@onready var equipped_list: VBoxContainer = $Panel/Margin/VBox/EquippedList
 @onready var item_list: VBoxContainer = $Panel/Margin/VBox/Scroll/ItemList
 @onready var dim_bg: ColorRect = $DimBg
 
@@ -64,6 +66,7 @@ func _on_char_selected(index: int) -> void:
 
 
 func refresh() -> void:
+	_refresh_equipped()
 	if item_list == null:
 		return
 	for child in item_list.get_children():
@@ -87,6 +90,62 @@ func refresh() -> void:
 		item_list.add_child(_build_item_row(item_id, qty))
 
 
+func _refresh_equipped() -> void:
+	if equipped_list == null or equipped_title == null:
+		return
+	for child in equipped_list.get_children():
+		child.queue_free()
+
+	if _selected_char_id.is_empty():
+		equipped_title.text = "Đang trang bị (0/%d):" % GameManager.MAX_EQUIP_SLOTS
+		return
+
+	var char_entry := GameManager.get_character(_selected_char_id)
+	var equipped: Array = []
+	var raw_eq: Variant = char_entry.get("equipped_items", [])
+	if typeof(raw_eq) == TYPE_ARRAY:
+		equipped = raw_eq
+
+	equipped_title.text = "Đang trang bị (%d/%d):" % [equipped.size(), GameManager.MAX_EQUIP_SLOTS]
+	if equipped.is_empty():
+		var none_lbl := Label.new()
+		none_lbl.add_theme_font_size_override("font_size", 20)
+		none_lbl.add_theme_color_override("font_color", Color(0.65, 0.68, 0.74, 1.0))
+		none_lbl.text = "  (Chưa gắn trang bị nào)"
+		equipped_list.add_child(none_lbl)
+		return
+
+	for raw_id in equipped:
+		var item_id := str(raw_id)
+		var data := DataLoader.get_item_data(item_id)
+		var item_name := str(data.get("name", item_id))
+		var rarity := str(data.get("rarity", "common"))
+		var effect_text := _format_item_effect(data.get("effect", {}))
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+
+		var lbl := Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.add_theme_font_size_override("font_size", 22)
+		var col: Color = _inventory_manager.get_rarity_color(rarity) if _inventory_manager != null else Color.WHITE
+		lbl.add_theme_color_override("font_color", col)
+		lbl.text = "• %s%s" % [item_name, (" (" + effect_text + ")") if not effect_text.is_empty() else ""]
+		row.add_child(lbl)
+
+		var btn_unequip := Button.new()
+		btn_unequip.custom_minimum_size = Vector2(130.0, 52.0)
+		btn_unequip.add_theme_font_size_override("font_size", 20)
+		btn_unequip.text = "Tháo"
+		btn_unequip.pressed.connect(func() -> void:
+			if _inventory_manager != null and _inventory_manager.unequip_item(item_id, _selected_char_id, _zone_manager):
+				toast_requested.emit("Đã tháo %s" % item_name)
+				refresh()
+		)
+		row.add_child(btn_unequip)
+		equipped_list.add_child(row)
+
+
 func _build_item_row(item_id: String, qty: int) -> Control:
 	var data := DataLoader.get_item_data(item_id)
 	var item_name := str(data.get("name", item_id))
@@ -94,6 +153,7 @@ func _build_item_row(item_id: String, qty: int) -> Control:
 	var rarity := str(data.get("rarity", "common"))
 	var sell_value := int(data.get("sell_value", 5))
 	var desc := str(data.get("description", ""))
+	var effect_text := _format_item_effect(data.get("effect", {}))
 
 	var card := PanelContainer.new()
 	var margin := MarginContainer.new()
@@ -109,17 +169,20 @@ func _build_item_row(item_id: String, qty: int) -> Control:
 
 	var title := Label.new()
 	title.add_theme_font_size_override("font_size", 26)
-	var color := _inventory_manager.get_rarity_color(rarity) if _inventory_manager != null else Color.WHITE
+	var color: Color = _inventory_manager.get_rarity_color(rarity) if _inventory_manager != null else Color.WHITE
 	title.add_theme_color_override("font_color", color)
 	title.text = "%s  ×%d  (%dV/cái)" % [item_name, qty, sell_value]
 	vbox.add_child(title)
 
-	if not desc.is_empty():
+	var detail := desc
+	if not effect_text.is_empty():
+		detail = "[%s] %s" % [effect_text, desc] if not desc.is_empty() else effect_text
+	if not detail.is_empty():
 		var desc_lbl := Label.new()
 		desc_lbl.add_theme_font_size_override("font_size", 20)
 		desc_lbl.add_theme_color_override("font_color", Color(0.8, 0.82, 0.88, 1.0))
 		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc_lbl.text = desc
+		desc_lbl.text = detail
 		vbox.add_child(desc_lbl)
 
 	var btn_row := HBoxContainer.new()
@@ -175,6 +238,26 @@ func _build_item_row(item_id: String, qty: int) -> Control:
 		btn_row.add_child(btn_sell_all)
 
 	return card
+
+
+func _format_item_effect(raw_effect: Variant) -> String:
+	if typeof(raw_effect) != TYPE_DICTIONARY:
+		return ""
+	var effect: Dictionary = raw_effect
+	var parts: Array[String] = []
+	if effect.has("purify_power"):
+		parts.append("Thanh tẩy +%d" % int(effect["purify_power"]))
+	if effect.has("purify_bonus"):
+		parts.append("Thưởng tịnh +%d" % int(effect["purify_bonus"]))
+	if effect.has("max_stamina"):
+		parts.append("TL tối đa +%d" % int(effect["max_stamina"]))
+	if effect.has("stamina_restore"):
+		parts.append("Hồi TL +%d" % int(effect["stamina_restore"]))
+	if effect.has("rest_rate"):
+		parts.append("Tốc hồi +%d/s" % int(effect["rest_rate"]))
+	if effect.has("buff_multiplier"):
+		parts.append("Buff +%d%%" % int(round(float(effect["buff_multiplier"]) * 100.0)))
+	return ", ".join(parts)
 
 
 func _on_inventory_action(message: String) -> void:
