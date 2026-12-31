@@ -3,10 +3,13 @@ extends Control
 ## Root scene controller wiring HUD, 4 live area views (Church + Zones 1..3), managers, and popups.
 
 var _toast_timer: float = 0.0
+var _fast_mode: bool = false
 
 @onready var resource_label: Label = $SafeLayout/HeaderBar/HeaderMargin/HeaderContent/ResourceLabel
 @onready var btn_dispatch: Button = $SafeLayout/QuickActionBar/BtnDispatch
 @onready var btn_inventory: Button = $SafeLayout/QuickActionBar/BtnInventory
+@onready var btn_speed: Button = $SafeLayout/QuickActionBar/BtnSpeed
+@onready var btn_mute: Button = $SafeLayout/QuickActionBar/BtnMute
 @onready var btn_save: Button = $SafeLayout/QuickActionBar/BtnSave
 @onready var toast_label: Label = $SafeLayout/ToastLabel
 
@@ -72,8 +75,14 @@ func _ready() -> void:
 
 	_connect_signals()
 	_refresh_header()
+	_refresh_nav_counts()
+	_update_mute_button()
 	_show_area(GameManager.current_area)
 	_show_toast("Sẵn sàng! Bấm 'Điều phối' để cử Nữ tu ra bãi.")
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
 
 
 func _process(delta: float) -> void:
@@ -91,6 +100,8 @@ func _connect_signals() -> void:
 
 	btn_dispatch.pressed.connect(func() -> void: dispatch_popup.open(-1))
 	btn_inventory.pressed.connect(func() -> void: inventory_popup.open())
+	btn_speed.pressed.connect(_on_speed_pressed)
+	btn_mute.pressed.connect(_on_mute_pressed)
 	btn_save.pressed.connect(_on_save_pressed)
 
 	church_view.toast_requested.connect(_show_toast)
@@ -108,7 +119,11 @@ func _connect_signals() -> void:
 	GameManager.church_level_changed.connect(func(_c: Dictionary) -> void: _refresh_header())
 	GameManager.area_changed.connect(_show_area)
 	GameManager.game_saved.connect(func() -> void: _update_save_button_label())
-	GameManager.characters_changed.connect(func(_ch: Array) -> void: _refresh_zone_headers())
+	GameManager.characters_changed.connect(func(_ch: Array) -> void:
+		_refresh_zone_headers()
+		_refresh_nav_counts()
+	)
+	LocalAssetLoader.mute_changed.connect(func(_m: bool) -> void: _update_mute_button())
 
 
 func _switch_area(area_id: int) -> void:
@@ -139,6 +154,29 @@ func _refresh_header() -> void:
 	]
 
 
+func _refresh_nav_counts() -> void:
+	var counts: Dictionary = { 0: 0, 1: 0, 2: 0, 3: 0 }
+	for entry in GameManager.characters:
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		var z := clampi(int(entry.get("current_zone", 0)), 0, 3)
+		counts[z] = int(counts[z]) + 1
+
+	var labels := {
+		0: "Nhà thờ",
+		1: "Bãi 1",
+		2: "Bãi 2",
+		3: "Bãi 3"
+	}
+	for id_key in _nav_buttons.keys():
+		var zid := int(id_key)
+		var btn: Button = _nav_buttons[id_key]
+		if btn != null:
+			var cnt := int(counts.get(zid, 0))
+			var base_text := str(labels.get(zid, ""))
+			btn.text = "%s (%d)" % [base_text, cnt] if cnt > 0 else base_text
+
+
 func _refresh_zone_headers() -> void:
 	for zid in [1, 2, 3]:
 		var z_view: VBoxContainer = _zone_views.get(zid, null)
@@ -158,6 +196,24 @@ func _on_loot_collected(zone_id: int, summary: String) -> void:
 		z_view.show_loot_summary(summary)
 	if GameManager.current_area == zone_id:
 		_show_toast("Bãi %d: %s" % [zone_id, summary])
+
+
+func _on_speed_pressed() -> void:
+	_fast_mode = not _fast_mode
+	Engine.time_scale = 2.0 if _fast_mode else 1.0
+	if btn_speed != null:
+		btn_speed.text = "2x" if _fast_mode else "1x"
+	_show_toast("Tốc độ game: %s" % ("2x" if _fast_mode else "1x"))
+
+
+func _on_mute_pressed() -> void:
+	var muted := LocalAssetLoader.toggle_muted()
+	_show_toast("Âm thanh SFX: %s" % ("Tắt" if muted else "Bật"))
+
+
+func _update_mute_button() -> void:
+	if btn_mute != null:
+		btn_mute.text = "Tắt SFX" if LocalAssetLoader.is_muted else "SFX"
 
 
 func _on_save_pressed() -> void:

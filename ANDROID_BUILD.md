@@ -1,0 +1,39 @@
+# Hướng dẫn Build APK Android & Tích hợp `local_assets/`
+
+## 1. Cấu hình Godot 4.3 Export Android
+1. Mở project bằng **Godot 4.3+** (renderer đã đặt sẵn `mobile`, màn hình dọc `1080×1920`).
+2. Vào **Editor → Manage Export Templates** và tải template đúng phiên bản Godot.
+3. Cài **Android SDK / OpenJDK 17** và khai báo đường dẫn tại **Editor → Editor Settings → Export → Android**.
+4. Vào **Project → Export → Add… → Android**:
+   - Đặt `Unique Name` (ví dụ: `com.personal.sanctuarytycoon`).
+   - Kiến trúc: bật `arm64-v8a` (tối ưu dung lượng cho máy Android hiện đại).
+   - Orientation: `Portrait` (khớp `window/handheld/orientation=1`).
+   - Permissions: không cần quyền Internet (game chạy offline 100%).
+5. Nhấn **Export Project…** (tạo `SanctuaryTycoon.apk` — đã nằm trong `.gitignore`).
+
+## 2. Đặt tài nguyên riêng (`local_assets/`)
+> Không commit nội dung trong `local_assets/` lên Git.
+
+Autoload `LocalAssetLoader` tự tìm asset theo thứ tự:
+1. Trên máy Android: `user://local_assets/` (thường là `Android/data/<package_name>/files/local_assets/`)
+2. Khi chạy trong Godot Editor: `res://local_assets/`
+
+### Đường dẫn file hỗ trợ
+- Sprite (`.png`, tự scale giữ tỉ lệ và tự thay thế ô màu placeholder):
+  - `sprites/nun.png`
+  - `sprites/saint.png`
+  - `sprites/priest.png`
+  - `sprites/believer.png`
+- Âm thanh SFX (`.ogg` hoặc `.mp3`):
+  - `audio/purify.ogg` (hoặc `.mp3`)
+  - `audio/loot.ogg` (hoặc `.mp3`)
+
+Nếu thiếu bất kỳ file nào, game vẫn chạy bình thường với hình khối placeholder và im lặng an toàn.
+
+## 3. Checklist smoke-test trên máy Android thật
+- [ ] Khởi động game thấy Nhà thờ, Nữ tu `nun_01`, Vàng `100`, nút `Điều phối / Túi đồ / 1x / SFX / Lưu`.
+- [ ] Bấm **Điều phối** → cử `nun_01` ra **Bãi 1** → tab hiển thị `Bãi 1 (1)`.
+- [ ] Quan sát vòng lặp `MOVE_TO_ZONE → PURIFY → COLLECT_LOOT → RETURN_TO_CHURCH → REST` và floating text `+V +TN +NL`.
+- [ ] Thử nút tốc độ `1x ↔ 2x`, nâng cấp **Chính điện / Bệnh xá / Bàn thờ**, tuyển thêm **Linh mục / Thánh nữ** (kiểm tra sóng AoE và % Buff Linh mục).
+- [ ] Mở **Túi đồ**: bán vật phẩm, dùng `Thảo mộc ban phước`, trang bị & **Tháo (Unequip)** trang bị.
+- [ ] Đưa app xuống nền rồi mở lại để xác nhận autosave JSON giữ nguyên tiến trình.
