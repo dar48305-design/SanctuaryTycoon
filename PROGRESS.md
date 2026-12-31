@@ -11,22 +11,21 @@
 - [x] Hoàn thiện UI mobile & ghép scene: `church_view.tscn/gd`, `zone_view.tscn/gd` (dùng chung cho Bãi 1/2/3), `dispatch_popup.tscn/gd`, `inventory_popup.tscn/gd`, `main_controller.gd`, `scenes/main/main.tscn`
 - [x] Bổ sung khu "Đang trang bị" + nút **Tháo (Unequip)**, hiển thị hiệu ứng vật phẩm và dòng chỉ số hiệu dụng nhân vật
 - [x] Tạo autoload `LocalAssetLoader` (`scripts/core/local_asset_loader.gd`), thêm `CPUParticles2D`, sóng AoE, floating loot text và slot `Sprite2D` ẩn tùy chọn cho `local_assets/`
-- [x] Thêm QoL mobile trên HUD (nút tốc độ `1x/2x`, nút `SFX` mute, badge đếm nhân vật trên 4 tab `BottomNavBar`) và hướng dẫn export APK `ANDROID_BUILD.md`
-- [x] Hiển thị rõ % bonus 3 công trình Nhà thờ (`Chính điện`, `Bệnh xá`, `Bàn thờ`) + buff Linh mục trên `ChurchView`; chuẩn hóa explicit typing tại `local_asset_loader.gd`, `inventory_popup.gd`, `game_manager.gd`
-- [x] Thêm `README.md` tổng quan & điều hướng tài liệu cho người/agent tiếp theo
-- [x] Audit tĩnh sau chỉnh sửa: **3 JSON, 7 `.tscn`, 22 `.gd`, 4 autoloads** — **0 lỗi thực tế, 0 cảnh báo** (`git ls-files` sạch, không dính `local_assets/`)
+- [x] Thêm QoL mobile trên HUD (nút tốc độ `1x/2x`, nút `SFX` mute, badge đếm nhân vật trên 4 tab `BottomNavBar`), `ANDROID_BUILD.md` và `README.md`
+- [x] Hiển thị % bonus 3 công trình Nhà thờ + buff Linh mục trên `ChurchView` và chuẩn hóa explicit typing
+- [x] Audit tĩnh (3 JSON, 7 `.tscn`, 22 `.gd`, 4 autoloads) — **0 lỗi thực tế, 0 cảnh báo**
+- [x] Kiểm tra thực tế bằng **Godot 4.3.stable.official** (headless):
+  - Import (`--editor --quit-after 20`) và chạy `main.tscn` (`--quit-after 180`): exit code `0`, không lỗi/cảnh báo.
+  - Smoke-test end-to-end GDScript: `DataLoader` (4/3/8), Save JSON đúng 5 key `PLAN.md`, vòng lặp `MOVE_TO_ZONE → PURIFY → COLLECT_LOOT` cộng Vàng/Tín ngưỡng thật, tuyển `priest`/`saint` (buff Bãi 1 = `1.18`), nâng cấp 3 công trình, lên cấp `nun_01`, `equip`/`unequip`/`use_consumable`/`sell_item`, mở/đóng 2 popup, toggle tốc độ `1x/2x`, fallback `LocalAssetLoader`, save/load roundtrip — **Errors: 0**.
 
 ## Đang làm dở
-- Chưa có (mã nguồn sạch, nhánh `main` đã đồng bộ đầy đủ với `origin/main`).
+- Chưa có (mã nguồn đã qua kiểm thử headless Godot 4.3 thực tế).
 
 ## Bước tiếp theo duy nhất
-- Mở project bằng **Godot 4.3+** và chạy checklist smoke-test runtime trong `ANDROID_BUILD.md` trên emulator hoặc máy Android thật (ưu tiên kiểm tra vòng lặp 6 state, layout dọc `1080×1920`, lưu/tải `user://save_data.json` khi đưa app xuống nền).
+- Test giao diện cảm ứng thực tế (bố cục chữ, kích thước nút màn hình dọc `1080×1920`, trạng thái `RETURN_TO_CHURCH → REST` và đưa app xuống nền) khi xuất/chạy APK trên máy Android thật hoặc emulator theo `ANDROID_BUILD.md`.
 
 ## Bàn giao nhanh cho Agent kế tiếp
 - **Thứ tự autoload (`project.godot`):** `DataLoader` → `SaveManager` → `GameManager` → `LocalAssetLoader`.
-- **Save JSON (`user://save_data.json`):** giữ nguyên 5 key theo `PLAN.md` (`resources`, `church_level`, `characters`, `inventory`, `unlocked_zones`). Không tự ý thêm/đổi schema khi chưa có yêu cầu mới.
-- **Lưu ý môi trường:** VM trước đó không có `godot`/`godot4`, vì vậy toàn bộ code mới mới chỉ qua audit tĩnh Python (chưa chạy engine thật). Khi test trên Godot 4.3, kiểm tra thêm kích thước chữ/khoảng cách trên `StatusLabel` của `ChurchView` và `QuickActionBar` trên màn hình hẹp.
-- **Backlog tùy chọn (sau khi smoke-test ổn):**
-  - Thêm hộp thoại xác nhận Reset Save (`SaveManager.delete_save()` + `GameManager.new_game()`) nếu người dùng cần.
-  - Tinh chỉnh cân bằng tốc độ rơi đồ/tài nguyên & chi phí nâng cấp qua `data/*.json`.
-  - Chép sprite/SFX riêng vào `local_assets/` (không commit lên Git) và xuất APK thử nghiệm.
+- **Save JSON (`user://save_data.json`):** giữ nguyên 5 key theo `PLAN.md` (`resources`, `church_level`, `characters`, `inventory`, `unlocked_zones`).
+- **Đã xác nhận bằng Godot 4.3 thật (headless):** không có lỗi parse, không thiếu `@onready`, không lỗi runtime ở luồng chính. Chỉ còn phần kiểm tra trực quan/cảm ứng (VM không có màn hình GUI/Android emulator).
+- **Backlog tùy chọn:** thêm hộp thoại Reset Save, tinh chỉnh cân bằng `data/*.json`, chép art/SFX riêng vào `local_assets/` (không commit lên Git) và export APK.
