@@ -10,12 +10,18 @@ signal area_changed(area_id: int)
 signal game_loaded
 signal game_saved
 
+const AUTOSAVE_INTERVAL := 15.0
+const MAX_EQUIP_SLOTS := 3
+
 var resources: Dictionary = {}
 var church_level: Dictionary = {}
 var characters: Array = []
 var inventory: Dictionary = {}
 var unlocked_zones: Array = []
 var current_area: int = 0 # 0 = Church, 1..3 = Zones
+
+var _dirty: bool = false
+var _autosave_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -25,10 +31,22 @@ func _ready() -> void:
 		new_game()
 
 
+func _process(delta: float) -> void:
+	if not _dirty:
+		return
+	_autosave_timer += delta
+	if _autosave_timer >= AUTOSAVE_INTERVAL:
+		save_game()
+
+
 func _notification(what: int) -> void:
 	# Android lifecycle safety: persist progress when app goes to background or closes.
-	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		save_game()
+
+
+func mark_dirty() -> void:
+	_dirty = true
 
 
 func new_game() -> void:
@@ -48,6 +66,8 @@ func new_game() -> void:
 	inventory = {}
 	unlocked_zones = [1, 2, 3]
 	current_area = 0
+	_dirty = false
+	_autosave_timer = 0.0
 	_emit_all_changed()
 	game_loaded.emit()
 	save_game()
@@ -66,6 +86,8 @@ func to_save_dict() -> Dictionary:
 func save_game() -> bool:
 	var ok := SaveManager.save_data(to_save_dict())
 	if ok:
+		_dirty = false
+		_autosave_timer = 0.0
 		game_saved.emit()
 	return ok
 
@@ -76,24 +98,40 @@ func load_game() -> bool:
 		return false
 
 	resources = _normalize_int_dict(data.get("resources", { "gold": 100, "faith": 0, "materials": 0 }))
+	for res_key in ["gold", "faith", "materials"]:
+		if not resources.has(res_key):
+			resources[res_key] = 100 if res_key == "gold" else 0
+
 	church_level = _normalize_int_dict(data.get("church_level", { "main": 1, "infirmary": 1, "altar": 1 }))
+	for b_key in ["main", "infirmary", "altar"]:
+		if not church_level.has(b_key):
+			church_level[b_key] = 1
+		else:
+			church_level[b_key] = maxi(1, int(church_level[b_key]))
+
 	inventory = _normalize_int_dict(data.get("inventory", {}))
 
 	characters = []
-	var raw_chars = data.get("characters", [])
+	var raw_chars: Variant = data.get("characters", [])
 	if typeof(raw_chars) == TYPE_ARRAY:
 		for entry in raw_chars:
 			if typeof(entry) == TYPE_DICTIONARY:
 				characters.append(_normalize_character(entry))
+	if characters.is_empty():
+		characters.append(_create_character_entry("nun_01", "nun", 1, 0))
 
 	unlocked_zones = []
-	var raw_zones = data.get("unlocked_zones", [1, 2, 3])
+	var raw_zones: Variant = data.get("unlocked_zones", [1, 2, 3])
 	if typeof(raw_zones) == TYPE_ARRAY:
 		for z in raw_zones:
-			unlocked_zones.append(int(z))
+			var zi := int(z)
+			if zi >= 1 and zi <= 3 and not unlocked_zones.has(zi):
+				unlocked_zones.append(zi)
 	if unlocked_zones.is_empty():
 		unlocked_zones = [1, 2, 3]
 
+	_dirty = false
+	_autosave_timer = 0.0
 	_emit_all_changed()
 	game_loaded.emit()
 	return true
@@ -108,6 +146,10 @@ func set_current_area(area_id: int) -> void:
 	area_changed.emit(current_area)
 
 
+func is_zone_unlocked(zone_id: int) -> bool:
+	return unlocked_zones.has(zone_id)
+
+
 func get_resource(key: String) -> int:
 	return int(resources.get(key, 0))
 
@@ -115,7 +157,8 @@ func get_resource(key: String) -> int:
 func add_resource(key: String, amount: int) -> void:
 	if amount == 0:
 		return
-	resources[key] = max(0, get_resource(key) + amount)
+	resources[key] = maxi(0, get_resource(key) + amount)
+	mark_dirty()
 	resources_changed.emit(resources)
 
 
@@ -123,12 +166,13 @@ func spend_resource(key: String, amount: int) -> bool:
 	if amount < 0 or get_resource(key) < amount:
 		return false
 	resources[key] = get_resource(key) - amount
+	mark_dirty()
 	resources_changed.emit(resources)
 	return true
 
 
 func get_church_level(building: String = "main") -> int:
-	return int(church_level.get(building, 1))
+	return maxi(1, int(church_level.get(building, 1)))
 
 
 func get_upgrade_cost(building: String = "main") -> int:
@@ -136,11 +180,29 @@ func get_upgrade_cost(building: String = "main") -> int:
 	return 80 * lv * lv
 
 
+func get_upgrade_material_cost(building: String = "main") -> int:
+	var lv := get_church_level(building)
+	return maxi(0, (lv - 1) * 2)
+
+
+func get_church_reward_multiplier() -> float:
+	var main_lv := get_church_level("main")
+	return 1.0 + float(main_lv - 1) * 0.12
+
+
+func get_max_roster_size() -> int:
+	return 3 + get_church_level("main") * 2
+
+
 func upgrade_church(building: String = "main") -> bool:
-	var cost := get_upgrade_cost(building)
-	if not spend_resource("gold", cost):
+	var gold_cost := get_upgrade_cost(building)
+	var mat_cost := get_upgrade_material_cost(building)
+	if get_resource("gold") < gold_cost or get_resource("materials") < mat_cost:
 		return false
+	resources["gold"] = get_resource("gold") - gold_cost
+	resources["materials"] = get_resource("materials") - mat_cost
 	church_level[building] = get_church_level(building) + 1
+	resources_changed.emit(resources)
 	church_level_changed.emit(church_level)
 	save_game()
 	return true
@@ -154,6 +216,7 @@ func add_item(item_id: String, quantity: int = 1) -> void:
 	if quantity <= 0 or item_id.is_empty():
 		return
 	inventory[item_id] = get_item_count(item_id) + quantity
+	mark_dirty()
 	inventory_changed.emit(inventory)
 
 
@@ -165,13 +228,14 @@ func remove_item(item_id: String, quantity: int = 1) -> bool:
 		inventory.erase(item_id)
 	else:
 		inventory[item_id] = remaining
+	mark_dirty()
 	inventory_changed.emit(inventory)
 	return true
 
 
 func get_character(char_id: String) -> Dictionary:
 	for entry in characters:
-		if str(entry.get("id", "")) == char_id:
+		if typeof(entry) == TYPE_DICTIONARY and str(entry.get("id", "")) == char_id:
 			return entry
 	return {}
 
@@ -182,9 +246,128 @@ func assign_character_zone(char_id: String, zone_id: int) -> bool:
 	var entry := get_character(char_id)
 	if entry.is_empty():
 		return false
+	if int(entry.get("current_zone", 0)) == zone_id:
+		return true
 	entry["current_zone"] = zone_id
+	mark_dirty()
 	characters_changed.emit(characters)
 	return true
+
+
+func set_character_stamina(char_id: String, value: float) -> void:
+	var entry := get_character(char_id)
+	if entry.is_empty():
+		return
+	var eff := get_character_effective_stats(char_id)
+	var max_stamina := float(eff.get("max_stamina", 100.0))
+	var clamped := clampf(value, 0.0, max_stamina)
+	if absf(float(entry.get("stamina", max_stamina)) - clamped) < 0.05:
+		return
+	entry["stamina"] = clamped
+	mark_dirty()
+
+
+func recruit_character(class_id: String) -> Dictionary:
+	var class_data := DataLoader.get_class_data(class_id)
+	if class_data.is_empty() or str(class_data.get("category", "")) != "playable":
+		return {}
+	if characters.size() >= get_max_roster_size():
+		return {}
+	var cost := int(class_data.get("recruit_cost", 100))
+	if not spend_resource("gold", cost):
+		return {}
+	var char_id := _generate_character_id(class_id)
+	var entry := _create_character_entry(char_id, class_id, 1, 0)
+	characters.append(entry)
+	characters_changed.emit(characters)
+	save_game()
+	return entry
+
+
+func get_character_level_up_cost(char_id: String) -> int:
+	var entry := get_character(char_id)
+	if entry.is_empty():
+		return 0
+	var lv := maxi(1, int(entry.get("level", 1)))
+	return 40 * lv * lv
+
+
+func level_up_character(char_id: String) -> bool:
+	var entry := get_character(char_id)
+	if entry.is_empty():
+		return false
+	var cost := get_character_level_up_cost(char_id)
+	if not spend_resource("gold", cost):
+		return false
+	entry["level"] = maxi(1, int(entry.get("level", 1))) + 1
+	var stats: Dictionary = entry.get("stats", {})
+	stats["max_hp"] = float(stats.get("max_hp", 100.0)) + 15.0
+	stats["max_stamina"] = float(stats.get("max_stamina", 100.0)) + 10.0
+	stats["purify_power"] = float(stats.get("purify_power", 15.0)) + 4.5
+	stats["rest_rate"] = float(stats.get("rest_rate", 14.0)) + 1.5
+	entry["stats"] = stats
+	entry["stamina"] = float(stats["max_stamina"])
+	characters_changed.emit(characters)
+	save_game()
+	return true
+
+
+func get_priest_buff_multiplier(zone_id: int) -> float:
+	var bonus := 0.0
+	for entry in characters:
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		if str(entry.get("class", "")) != "priest":
+			continue
+		var priest_zone := int(entry.get("current_zone", 0))
+		var eff_raw: Dictionary = entry.get("stats", {})
+		var mult := float(eff_raw.get("buff_multiplier", 1.35))
+		var eq_list: Variant = entry.get("equipped_items", [])
+		if typeof(eq_list) == TYPE_ARRAY:
+			for item_id in eq_list:
+				var item_data := DataLoader.get_item_data(str(item_id))
+				var effect: Dictionary = item_data.get("effect", {})
+				mult += float(effect.get("buff_multiplier", 0.0))
+		var contribution := maxf(0.0, mult - 1.0)
+		# Priests stationed in Church provide global passive support (50% strength);
+		# Priests assigned to a specific zone provide full support there.
+		if priest_zone == zone_id:
+			bonus += contribution
+		elif priest_zone == 0:
+			bonus += contribution * 0.5
+	return 1.0 + minf(bonus, 1.5)
+
+
+func get_character_effective_stats(char_id: String, priest_buff_mult: float = 1.0) -> Dictionary:
+	var entry := get_character(char_id)
+	if entry.is_empty():
+		return {}
+	var base: Dictionary = entry.get("stats", {})
+	var eff := base.duplicate(true)
+	var eq_list: Variant = entry.get("equipped_items", [])
+	if typeof(eq_list) == TYPE_ARRAY:
+		for item_id in eq_list:
+			var item_data := DataLoader.get_item_data(str(item_id))
+			var effect: Dictionary = item_data.get("effect", {})
+			for stat_key in effect.keys():
+				var sk := str(stat_key)
+				if eff.has(sk):
+					eff[sk] = float(eff[sk]) + float(effect[sk])
+	var altar_mult := 1.0 + float(get_church_level("altar") - 1) * 0.12
+	var infirmary_mult := 1.0 + float(get_church_level("infirmary") - 1) * 0.25
+	eff["purify_power"] = float(eff.get("purify_power", 15.0)) * altar_mult * priest_buff_mult
+	eff["rest_rate"] = float(eff.get("rest_rate", 14.0)) * infirmary_mult
+	return eff
+
+
+func _generate_character_id(class_id: String) -> String:
+	var idx := 1
+	while true:
+		var candidate := "%s_%02d" % [class_id, idx]
+		if get_character(candidate).is_empty():
+			return candidate
+		idx += 1
+	return "%s_%d" % [class_id, Time.get_ticks_msec()]
 
 
 func _create_character_entry(char_id: String, class_id: String, level: int, zone_id: int) -> Dictionary:
@@ -203,7 +386,7 @@ func _create_character_entry(char_id: String, class_id: String, level: int, zone
 	return {
 		"id": char_id,
 		"class": class_id,
-		"level": level,
+		"level": maxi(1, level),
 		"stats": stats,
 		"current_zone": zone_id,
 		"stamina": base_stamina,
@@ -213,25 +396,30 @@ func _create_character_entry(char_id: String, class_id: String, level: int, zone
 
 func _normalize_character(entry: Dictionary) -> Dictionary:
 	var class_id := str(entry.get("class", "nun"))
-	var level := int(entry.get("level", 1))
+	var level := maxi(1, int(entry.get("level", 1)))
 	var fallback := _create_character_entry(str(entry.get("id", "char_01")), class_id, level, int(entry.get("current_zone", 0)))
 	var stats: Dictionary = fallback["stats"]
-	var raw_stats = entry.get("stats", {})
+	var raw_stats: Variant = entry.get("stats", {})
 	if typeof(raw_stats) == TYPE_DICTIONARY:
 		for key in raw_stats.keys():
 			stats[str(key)] = float(raw_stats[key])
 	var equipped: Array = []
-	var raw_eq = entry.get("equipped_items", [])
+	var raw_eq: Variant = entry.get("equipped_items", [])
 	if typeof(raw_eq) == TYPE_ARRAY:
 		for item_id in raw_eq:
 			equipped.append(str(item_id))
+	var max_stam := maxf(1.0, float(stats.get("max_stamina", 100.0)))
+	var stamina := clampf(float(entry.get("stamina", max_stam)), 0.0, max_stam)
+	var zone_id := int(entry.get("current_zone", 0))
+	if zone_id < 0 or zone_id > 3:
+		zone_id = 0
 	return {
 		"id": str(entry.get("id", fallback["id"])),
 		"class": class_id,
 		"level": level,
 		"stats": stats,
-		"current_zone": int(entry.get("current_zone", 0)),
-		"stamina": float(entry.get("stamina", stats["max_stamina"])),
+		"current_zone": zone_id,
+		"stamina": stamina,
 		"equipped_items": equipped
 	}
 

@@ -17,6 +17,8 @@ config/features=PackedStringArray("4.3", "Mobile")
 [autoload]
 
 DataLoader="*res://scripts/core/data_loader.gd"
+SaveManager="*res://scripts/core/save_manager.gd"
+GameManager="*res://scripts/core/game_manager.gd"
 
 [display]
 
