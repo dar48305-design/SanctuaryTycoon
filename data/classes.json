@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "classes": [
+    {
+      "id": "nun",
+      "name": "Nữ tu",
+      "category": "playable",
+      "description": "Cân bằng, thanh tẩy ổn định, tốc độ di chuyển nhanh.",
+      "base_hp": 100,
+      "base_stamina": 100,
+      "purify_power": 18,
+      "move_speed": 220,
+      "purify_range": 70,
+      "aoe_radius": 0,
+      "rest_rate": 14,
+      "buff_multiplier": 1.0,
+      "recruit_cost": 50
+    },
+    {
+      "id": "saint",
+      "name": "Thánh nữ",
+      "category": "playable",
+      "description": "Sức mạnh thanh tẩy cao, diện rộng/hỗ trợ, hồi phục tốt.",
+      "base_hp": 110,
+      "base_stamina": 120,
+      "purify_power": 30,
+      "move_speed": 175,
+      "purify_range": 95,
+      "aoe_radius": 110,
+      "rest_rate": 18,
+      "buff_multiplier": 1.15,
+      "recruit_cost": 150
+    },
+    {
+      "id": "priest",
+      "name": "Linh mục",
+      "category": "playable",
+      "description": "Buff chỉ số, tăng hiệu suất nhà thờ và hỗ trợ phòng tuyến.",
+      "base_hp": 120,
+      "base_stamina": 110,
+      "purify_power": 14,
+      "move_speed": 165,
+      "purify_range": 85,
+      "aoe_radius": 90,
+      "rest_rate": 20,
+      "buff_multiplier": 1.35,
+      "recruit_cost": 120
+    },
+    {
+      "id": "believer",
+      "name": "Con chiên",
+      "category": "target",
+      "description": "Đối tượng bị quái xâm lấn tại các bãi; sau khi thanh tẩy rơi tài nguyên/tín ngưỡng/vật phẩm.",
+      "base_hp": 60,
+      "base_stamina": 0,
+      "purify_power": 0,
+      "move_speed": 70,
+      "purify_range": 0,
+      "aoe_radius": 0,
+      "rest_rate": 0,
+      "buff_multiplier": 1.0,
+      "recruit_cost": 0,
+      "reward_gold": 15,
+      "reward_faith": 8
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "faith_shard",
+      "name": "Mảnh tín ngưỡng",
+      "type": "material",
+      "rarity": "common",
+      "sell_value": 10,
+      "description": "Nguyên liệu cơ bản dùng để nâng cấp nhà thờ.",
+      "effect": {}
+    },
+    {
+      "id": "holy_candle",
+      "name": "Nến thánh",
+      "type": "material",
+      "rarity": "common",
+      "sell_value": 18,
+      "description": "Vật phẩm thường dùng trong nghi lễ thanh tẩy.",
+      "effect": {
+        "purify_bonus": 2
+      }
+    },
+    {
+      "id": "blessed_herb",
+      "name": "Thảo mộc ban phước",
+      "type": "consumable",
+      "rarity": "common",
+      "sell_value": 22,
+      "description": "Hồi phục nhanh thể lực khi nghỉ tại nhà thờ.",
+      "effect": {
+        "stamina_restore": 35
+      }
+    },
+    {
+      "id": "silver_rosary",
+      "name": "Chuỗi hạt bạc",
+      "type": "equipment",
+      "rarity": "uncommon",
+      "sell_value": 65,
+      "description": "Tăng sức mạnh thanh tẩy cơ bản.",
+      "effect": {
+        "purify_power": 8
+      }
+    },
+    {
+      "id": "sanctified_stone",
+      "name": "Đá thánh hóa",
+      "type": "material",
+      "rarity": "uncommon",
+      "sell_value": 45,
+      "description": "Nguyên liệu nâng cấp công trình và cấp độ nhân vật.",
+      "effect": {}
+    },
+    {
+      "id": "radiant_essence",
+      "name": "Tinh hoa ánh sáng",
+      "type": "material",
+      "rarity": "rare",
+      "sell_value": 110,
+      "description": "Nguyên liệu hiếm rơi ở Bãi 3.",
+      "effect": {}
+    },
+    {
+      "id": "saint_relic",
+      "name": "Thánh tích",
+      "type": "equipment",
+      "rarity": "rare",
+      "sell_value": 220,
+      "description": "Trang bị hiếm tăng mạnh thanh tẩy và thể lực tối đa.",
+      "effect": {
+        "purify_power": 18,
+        "max_stamina": 25
+      }
+    },
+    {
+      "id": "sacred_chalice",
+      "name": "Chén thánh",
+      "type": "equipment",
+      "rarity": "rare",
+      "sell_value": 300,
+      "description": "Trang bị quý giúp tăng tốc độ hồi thể lực và buff.",
+      "effect": {
+        "rest_rate": 8,
+        "buff_multiplier": 0.15
+      }
+    }
+  ]
+}
