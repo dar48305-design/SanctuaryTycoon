@@ -1,0 +1,170 @@
+[gd_scene format=3]
+
+[node name="Main" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.11, 0.12, 0.16, 1)
+
+[node name="SafeLayout" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 36.0
+offset_top = 48.0
+offset_right = -36.0
+offset_bottom = -48.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 24
+
+[node name="HeaderBar" type="ColorRect" parent="SafeLayout"]
+custom_minimum_size = Vector2(0, 120)
+layout_mode = 2
+color = Color(0.18, 0.2, 0.27, 1)
+
+[node name="HeaderMargin" type="MarginContainer" parent="SafeLayout/HeaderBar"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 16
+
+[node name="HeaderContent" type="VBoxContainer" parent="SafeLayout/HeaderBar/HeaderMargin"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 6
+
+[node name="TitleLabel" type="Label" parent="SafeLayout/HeaderBar/HeaderMargin/HeaderContent"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 42
+text = "Sanctuary Tycoon"
+horizontal_alignment = 1
+
+[node name="ResourceLabel" type="Label" parent="SafeLayout/HeaderBar/HeaderMargin/HeaderContent"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.85, 0.45, 1)
+theme_override_font_sizes/font_size = 28
+text = "Vàng: 0  |  Tín ngưỡng: 0  |  Nhà thờ Lv.1"
+horizontal_alignment = 1
+
+[node name="AreasContainer" type="VBoxContainer" parent="SafeLayout"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 24
+
+[node name="ChurchBox" type="ColorRect" parent="SafeLayout/AreasContainer"]
+layout_mode = 2
+size_flags_vertical = 3
+size_flags_stretch_ratio = 1.35
+color = Color(0.76, 0.62, 0.32, 1)
+
+[node name="ChurchLabel" type="Label" parent="SafeLayout/AreasContainer/ChurchBox"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.12, 0.1, 0.08, 1)
+theme_override_font_sizes/font_size = 38
+text = "NHÀ THỜ (CHURCH)\nHồi thể lực • Nâng cấp • Điều phối"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Zone1Box" type="ColorRect" parent="SafeLayout/AreasContainer"]
+layout_mode = 2
+size_flags_vertical = 3
+color = Color(0.28, 0.56, 0.38, 1)
+
+[node name="Zone1Label" type="Label" parent="SafeLayout/AreasContainer/Zone1Box"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 34
+text = "BÃI 1 (ZONE 1) — Cấp thấp\nQuái yếu • Item cơ bản"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Zone2Box" type="ColorRect" parent="SafeLayout/AreasContainer"]
+layout_mode = 2
+size_flags_vertical = 3
+color = Color(0.72, 0.45, 0.2, 1)
+
+[node name="Zone2Label" type="Label" parent="SafeLayout/AreasContainer/Zone2Box"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 34
+text = "BÃI 2 (ZONE 2) — Cấp trung\nMật độ cao • Nguyên liệu nâng cấp"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Zone3Box" type="ColorRect" parent="SafeLayout/AreasContainer"]
+layout_mode = 2
+size_flags_vertical = 3
+color = Color(0.55, 0.24, 0.36, 1)
+
+[node name="Zone3Label" type="Label" parent="SafeLayout/AreasContainer/Zone3Box"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 34
+text = "BÃI 3 (ZONE 3) — Cấp cao\nQuái mạnh • Item hiếm"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BottomNavBar" type="HBoxContainer" parent="SafeLayout"]
+custom_minimum_size = Vector2(0, 120)
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="BtnChurch" type="Button" parent="SafeLayout/BottomNavBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 28
+text = "Nhà thờ"
+
+[node name="BtnZone1" type="Button" parent="SafeLayout/BottomNavBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 28
+text = "Bãi 1"
+
+[node name="BtnZone2" type="Button" parent="SafeLayout/BottomNavBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 28
+text = "Bãi 2"
+
+[node name="BtnZone3" type="Button" parent="SafeLayout/BottomNavBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 28
+text = "Bãi 3"
