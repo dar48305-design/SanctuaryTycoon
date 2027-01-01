@@ -11,6 +11,7 @@ const SKILLS_PATH := "res://data/skills.json"
 const RELICS_PATH := "res://data/relics.json"
 const QUESTS_PATH := "res://data/quests.json"
 const HUNTING_PATH := "res://data/hunting.json"
+const FIELD_BOSS_PATH := "res://data/field_boss.json"
 
 var classes: Dictionary = {}
 var zones: Dictionary = {}
@@ -21,6 +22,7 @@ var relic_sets: Dictionary = {}
 var quests: Dictionary = {}
 var difficulties: Dictionary = {}
 var densities: Dictionary = {}
+var bosses: Dictionary = {} # keyed by zone_id (int)
 var is_loaded: bool = false
 
 
@@ -38,6 +40,7 @@ func load_all() -> bool:
 	quests.clear()
 	difficulties.clear()
 	densities.clear()
+	bosses.clear()
 
 	var ok_classes := _load_string_indexed(CLASSES_PATH, "classes", classes)
 	var ok_zones := _load_int_indexed(ZONES_PATH, "zones", zones)
@@ -46,8 +49,9 @@ func load_all() -> bool:
 	var ok_relics := _load_relics(RELICS_PATH)
 	var ok_quests := _load_string_indexed(QUESTS_PATH, "quests", quests)
 	var ok_hunting := _load_string_indexed(HUNTING_PATH, "difficulties", difficulties) and _load_string_indexed(HUNTING_PATH, "densities", densities)
+	var ok_bosses := _load_field_bosses()
 
-	is_loaded = ok_classes and ok_zones and ok_items and ok_skills and ok_relics and ok_quests and ok_hunting
+	is_loaded = ok_classes and ok_zones and ok_items and ok_skills and ok_relics and ok_quests and ok_hunting and ok_bosses
 	if is_loaded:
 		data_loaded.emit()
 	return is_loaded
@@ -83,6 +87,14 @@ func get_all_densities() -> Dictionary:
 
 func get_density_data(density_id: String) -> Dictionary:
 	return densities.get(density_id, {})
+
+
+func get_field_boss_data(zone_id: int) -> Dictionary:
+	return bosses.get(zone_id, {})
+
+
+func get_all_bosses() -> Dictionary:
+	return bosses
 
 
 func get_item_data(item_id: String) -> Dictionary:
@@ -211,6 +223,20 @@ func _load_relics(path: String) -> bool:
 			if typeof(entry) == TYPE_DICTIONARY and entry.has("id"):
 				relic_sets[str(entry["id"])] = entry
 	return true
+
+
+func _load_field_bosses() -> bool:
+	var root := _read_json_dict(FIELD_BOSS_PATH)
+	if root.is_empty():
+		return false
+	var entries: Variant = root.get("bosses", null)
+	if typeof(entries) != TYPE_ARRAY:
+		push_error("DataLoader: missing array 'bosses' in %s" % FIELD_BOSS_PATH)
+		return false
+	for entry in (entries as Array):
+		if typeof(entry) == TYPE_DICTIONARY and entry.has("zone_id"):
+			bosses[int(entry["zone_id"])] = entry
+	return not bosses.is_empty()
 
 
 func _load_skills(path: String) -> bool:

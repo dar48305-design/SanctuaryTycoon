@@ -13,17 +13,26 @@ const RARITY_COLORS := {
 
 
 func roll_zone_loot(zone_id: int) -> Array:
-	var drops: Array = []
 	var zone_data := DataLoader.get_zone_data(zone_id)
-	var loot_table: Variant = zone_data.get("loot_table", [])
+	var loot_chance_mult := float(GameManager.get_zone_modifiers(zone_id).get("loot_chance_mult", 1.0))
+	return roll_loot_table(zone_data.get("loot_table", []), loot_chance_mult)
+
+
+func roll_boss_loot(zone_id: int) -> Array:
+	var boss_data := DataLoader.get_field_boss_data(zone_id)
+	var loot_chance_mult := float(GameManager.get_zone_modifiers(zone_id).get("loot_chance_mult", 1.0))
+	return roll_loot_table(boss_data.get("loot_table", []), loot_chance_mult)
+
+
+## Rolls each entry of a loot table. chance_mult is multiplied into each chance (clamped at 0.95).
+func roll_loot_table(loot_table: Variant, chance_mult: float = 1.0) -> Array:
+	var drops: Array = []
 	if typeof(loot_table) != TYPE_ARRAY:
 		return drops
-	var loot_chance_mult := float(GameManager.get_zone_modifiers(zone_id).get("loot_chance_mult", 1.0))
-
-	for entry in loot_table:
+	for entry in (loot_table as Array):
 		if typeof(entry) != TYPE_DICTIONARY:
 			continue
-		var chance := clampf(float(entry.get("chance", 0.0)) * loot_chance_mult, 0.0, 0.95)
+		var chance := clampf(float(entry.get("chance", 0.0)) * chance_mult, 0.0, 0.95)
 		if randf() <= chance:
 			var item_id := str(entry.get("item_id", ""))
 			if item_id.is_empty():
