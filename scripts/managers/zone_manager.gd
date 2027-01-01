@@ -293,6 +293,7 @@ func apply_purify_pulse(
 				_spawn_floating_text(zone_id, believer_pos, "+%d EXP" % exp_gain)
 
 	if purified_count > 0:
+		GameManager.add_quest_progress("purify", purified_count)
 		_prune_believers(zone_id)
 		_emit_zone_stats(zone_id)
 	return purified_count
@@ -372,6 +373,8 @@ func collect_loot_packet(_character: CharacterBase, zone_id: int, packet: Dictio
 	GameManager.add_resource("gold", gold)
 	GameManager.add_resource("faith", faith)
 	GameManager.add_resource("materials", mats)
+	if gold > 0:
+		GameManager.add_quest_progress("gold_earned", gold)
 	if inventory_manager != null and not items.is_empty():
 		inventory_manager.grant_loot_items(items)
 
