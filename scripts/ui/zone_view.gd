@@ -2,7 +2,7 @@ extends VBoxContainer
 
 ## Shared parameterized Zone view driven by zone_id (1, 2, 3) from res://data/zones.json.
 ## Footer has difficulty (Thường/Khó/Địa ngục) and density (Thưa/Vừa/Đông/Hỗn loạn)
-## selectors like Evil Hunter Tycoon hunting grounds.
+## selectors like Evil Hunter Tycoon hunting grounds, plus a Field Boss status line.
 
 signal difficulty_selected(zone_id: int, difficulty_id: String)
 signal density_selected(zone_id: int, density_id: String)
@@ -26,6 +26,7 @@ const TIER_COLORS := {
 
 var _diff_buttons: Dictionary = {}
 var _dens_buttons: Dictionary = {}
+var _boss_label: Label = null
 var _modifier_rows_built: bool = false
 var _last_stats: Dictionary = { "wave": 1, "believers": 0, "purified": 0, "characters": 0 }
 
@@ -67,8 +68,16 @@ func _build_modifier_rows() -> void:
 	footer_row.add_child(holder)
 	footer_row.move_child(holder, 0)
 
+	_boss_label = Label.new()
+	_boss_label.name = "BossLabel"
+	_boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_boss_label.add_theme_font_size_override("font_size", 20)
+	_boss_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.36, 1.0))
+	holder.add_child(_boss_label)
+
 	_diff_buttons = _build_selector_row(holder, "Độ khó", DataLoader.get_all_difficulties(), "difficulty")
 	_dens_buttons = _build_selector_row(holder, "Mật độ", DataLoader.get_all_densities(), "density")
+	_refresh_boss_label(_last_stats)
 
 
 func _build_selector_row(parent: VBoxContainer, caption: String, data_map: Dictionary, kind: String) -> Dictionary:
@@ -136,8 +145,26 @@ func _apply_selector_state(buttons: Dictionary, data_map: Dictionary, selected_i
 			btn.modulate = Color(1.0, 1.0, 1.0, 1.0)
 
 
+func _refresh_boss_label(stats: Dictionary) -> void:
+	if _boss_label == null:
+		return
+	var boss_name := str(stats.get("boss_name", DataLoader.get_field_boss_data(zone_id).get("name", "")))
+	if boss_name.is_empty():
+		_boss_label.text = ""
+		return
+	if bool(stats.get("boss_active", false)):
+		_boss_label.text = "TRÙM ĐANG XUẤT HIỆN: %s" % boss_name
+		_boss_label.add_theme_color_override("font_color", Color(1.0, 0.42, 0.38, 1.0))
+	else:
+		var kills := int(stats.get("boss_kills", GameManager.get_field_boss_kills(zone_id)))
+		var need := maxi(1, int(stats.get("boss_kills_needed", DataLoader.get_field_boss_data(zone_id).get("spawn_kills", 15))))
+		_boss_label.text = "Trùm hiện trường: %s — %d/%d con quái" % [boss_name, mini(kills, need), need]
+		_boss_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.36, 1.0))
+
+
 func update_stats(stats: Dictionary) -> void:
 	_last_stats = stats
+	_refresh_boss_label(stats)
 	if stats_label == null:
 		return
 	var buff_pct := int(round((GameManager.get_priest_buff_multiplier(zone_id) - 1.0) * 100.0))
