@@ -37,7 +37,8 @@
         { "item_id": "faith_shard", "chance": 0.8, "min_qty": 1, "max_qty": 3 },
         { "item_id": "silver_rosary", "chance": 0.4, "min_qty": 1, "max_qty": 1 },
         { "item_id": "sanctified_stone", "chance": 0.35, "min_qty": 1, "max_qty": 2 },
-        { "item_id": "blessed_herb", "chance": 0.3, "min_qty": 1, "max_qty": 2 }
+        { "item_id": "blessed_herb", "chance": 0.3, "min_qty": 1, "max_qty": 2 },
+        { "item_id": "ancient_relic", "chance": 0.06, "min_qty": 1, "max_qty": 1 }
       ]
     },
     {
@@ -57,7 +58,8 @@
         { "item_id": "sanctified_stone", "chance": 0.65, "min_qty": 1, "max_qty": 3 },
         { "item_id": "radiant_essence", "chance": 0.35, "min_qty": 1, "max_qty": 1 },
         { "item_id": "saint_relic", "chance": 0.15, "min_qty": 1, "max_qty": 1 },
-        { "item_id": "sacred_chalice", "chance": 0.1, "min_qty": 1, "max_qty": 1 }
+        { "item_id": "sacred_chalice", "chance": 0.1, "min_qty": 1, "max_qty": 1 },
+        { "item_id": "ancient_relic", "chance": 0.22, "min_qty": 1, "max_qty": 1 }
       ]
     }
   ]
