@@ -13,10 +13,10 @@
     {
       "id": "holy_candle",
       "name": "Nến thánh",
-      "type": "material",
+      "type": "equipment",
       "rarity": "common",
       "sell_value": 18,
-      "description": "Vật phẩm thường dùng trong nghi lễ thanh tẩy.",
+      "description": "Trang bị dùng trong nghi lễ thanh tẩy, tăng sức mạnh thanh tẩy.",
       "effect": {
         "purify_bonus": 2
       }
