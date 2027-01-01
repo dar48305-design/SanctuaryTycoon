@@ -237,7 +237,7 @@ func _on_save_pressed() -> void:
 
 func _update_save_button_label() -> void:
 	if btn_save != null:
-		btn_save.text = "Đã lưu ✓"
+		btn_save.text = "Đã lưu!"
 		var tw := create_tween()
 		tw.tween_interval(1.2)
 		tw.tween_callback(func() -> void:
