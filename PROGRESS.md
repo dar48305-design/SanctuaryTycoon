@@ -17,15 +17,23 @@
 - [x] Kiểm tra thực tế bằng **Godot 4.3.stable.official** (headless):
   - Import (`--editor --quit-after 20`) và chạy `main.tscn` (`--quit-after 180`): exit code `0`, không lỗi/cảnh báo.
   - Smoke-test end-to-end GDScript: `DataLoader` (4/3/8), Save JSON đúng 5 key `PLAN.md`, vòng lặp `MOVE_TO_ZONE → PURIFY → COLLECT_LOOT` cộng Vàng/Tín ngưỡng thật, tuyển `priest`/`saint` (buff Bãi 1 = `1.18`), nâng cấp 3 công trình, lên cấp `nun_01`, `equip`/`unequip`/`use_consumable`/`sell_item`, mở/đóng 2 popup, toggle tốc độ `1x/2x`, fallback `LocalAssetLoader`, save/load roundtrip — **Errors: 0**.
+- [x] Mở khóa bãi theo cấp Chính điện: Bãi 2 cần Chính điện Lv.2, Bãi 3 cần Lv.3 (`unlock_church_level` trong `data/zones.json`; `GameManager._refresh_unlocked_zones()`). Tab khóa hiện `Bãi N (khóa)` và bị vô hiệu ở `BottomNavBar` + `DispatchPopup`; nâng cấp mở khóa có báo trong toast. Save vẫn giữ đúng 5 key; khi tải lại, bãi mở lại theo cấp Chính điện đã lưu.
+- [x] Sửa hiệu ứng `purify_bonus`: `Nến thánh` (`holy_candle`) chuyển sang loại `equipment`; `get_character_effective_stats()` cộng `purify_bonus` trực tiếp vào `purify_power` sau nhân hệ số.
+- [x] Giá nâng cấp riêng cho từng công trình (`BUILDING_UPGRADE_CONFIG` trong `game_manager.gd`): Chính điện 80/320/720 V, Bệnh xá 60/240/540 V, Bàn thờ 100/400/900 V; nguyên liệu 2/1/3 mỗi cấp. Phần thưởng nguyên liệu của Con chiên lấy từ `classes.json` (`reward_materials`) thay vì ghi cứng.
+- [x] Bỏ lời gọi trùng `on_zone_assigned` trong `ZoneManager.assign_character_zone` (đã được `sync_roster()` xử lý qua tín hiệu `characters_changed`).
+- [x] Thêm `export_presets.cfg` (preset **Android**, `arm64-v8a`, offline, xuất `build/SanctuaryTycoon.apk`), bỏ `export_presets.cfg` khỏi `.gitignore`, thêm `LICENSE` (MIT).
+- [x] Kiểm tra lại bằng Godot 4.3 headless sau khi sửa: import và chạy `main.tscn` 240 frame — không lỗi; smoke-test 22 mục cho mở khóa bãi, giá nâng cấp, `purify_bonus`, save/load — **22/22 đạt**. Godot nhận preset Android (chỉ thiếu export template/Android SDK/keystore trên máy kiểm tra).
 
 ## Đang làm dở
-- Chưa có (mã nguồn đã qua kiểm thử headless Godot 4.3 thực tế).
+- Chưa có.
 
 ## Bước tiếp theo duy nhất
-- Test giao diện cảm ứng thực tế (bố cục chữ, kích thước nút màn hình dọc `1080×1920`, trạng thái `RETURN_TO_CHURCH → REST` và đưa app xuống nền) khi xuất/chạy APK trên máy Android thật hoặc emulator theo `ANDROID_BUILD.md`.
+- Export APK theo `ANDROID_BUILD.md` và test trên máy Android thật hoặc emulator: bố cục chữ, kích thước nút màn hình dọc `1080×1920`, nhãn `Bãi 2 (khóa)`/`Bãi 3 (khóa)` trên thanh tab, luồng `RETURN_TO_CHURCH → REST`, và đưa app xuống nền rồi mở lại.
 
 ## Bàn giao nhanh cho Agent kế tiếp
 - **Thứ tự autoload (`project.godot`):** `DataLoader` → `SaveManager` → `GameManager` → `LocalAssetLoader`.
-- **Save JSON (`user://save_data.json`):** giữ nguyên 5 key theo `PLAN.md` (`resources`, `church_level`, `characters`, `inventory`, `unlocked_zones`).
-- **Đã xác nhận bằng Godot 4.3 thật (headless):** không có lỗi parse, không thiếu `@onready`, không lỗi runtime ở luồng chính. Chỉ còn phần kiểm tra trực quan/cảm ứng (VM không có màn hình GUI/Android emulator).
-- **Backlog tùy chọn:** thêm hộp thoại Reset Save, tinh chỉnh cân bằng `data/*.json`, chép art/SFX riêng vào `local_assets/` (không commit lên Git) và export APK.
+- **Save JSON (`user://save_data.json`):** giữ nguyên 5 key theo `PLAN.md` (`resources`, `church_level`, `characters`, `inventory`, `unlocked_zones`). `unlocked_zones` được tính lại từ cấp Chính điện mỗi lần tạo game mới hoặc tải save.
+- **Mở khóa bãi:** sửa `unlock_church_level` / `unlocked_by_default` trong `data/zones.json`; mọi chỗ kiểm tra qua `GameManager.is_zone_unlocked()`.
+- **Hiệu ứng trang bị:** khóa nào trùng tên chỉ số (`purify_power`, `max_stamina`, `rest_rate`, `buff_multiplier`) được cộng thẳng; `purify_bonus` cộng vào `purify_power` sau nhân hệ số.
+- **Đã xác nhận bằng Godot 4.3 headless:** không có lỗi parse/runtime ở luồng chính. Chỉ còn phần kiểm tra trực quan/cảm ứng (VM không có màn hình GUI/Android emulator).
+- **Backlog tùy chọn:** thêm hộp thoại Reset Save, biểu tượng app 192×192, thêm art/SFX riêng vào `local_assets/` (không commit lên Git), tinh chỉnh cân bằng `data/*.json`.
