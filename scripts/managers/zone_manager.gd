@@ -75,14 +75,14 @@ func _update_believer_ai(zone_id: int, delta: float) -> void:
 	var list: Array = _believers_by_zone.get(zone_id, [])
 	if list.is_empty():
 		return
-	var threats: Array = []
+	var chars: Array = []
 	for c in _characters_by_id.values():
 		if is_instance_valid(c) and (c as CharacterBase).active_area == zone_id:
-			threats.append((c as CharacterBase).position)
+			chars.append(c)
 	var bounds := Rect2(70.0, 110.0, 820.0, 500.0)
 	for b in list:
 		if is_instance_valid(b):
-			(b as BelieverEntity).advance(delta, threats, bounds)
+			(b as BelieverEntity).advance(delta, chars, bounds)
 
 
 func _setup_spawners() -> void:
@@ -278,6 +278,8 @@ func apply_purify_pulse(
 	var purified_count := 0
 	for t in targets:
 		var believer := t as BelieverEntity
+		var exp_gain := believer.exp_reward
+		var believer_pos: Vector2 = believer.position
 		var did_purify := believer.apply_purify(damage)
 		if did_purify:
 			purified_count += 1
@@ -285,6 +287,10 @@ func apply_purify_pulse(
 			if spawner != null:
 				spawner.register_purified()
 			_queue_loot_drop(character, zone_id, believer)
+			if exp_gain > 0:
+				GameManager.add_character_exp(character.char_id, float(exp_gain))
+				character.sync_from_save()
+				_spawn_floating_text(zone_id, believer_pos, "+%d EXP" % exp_gain)
 
 	if purified_count > 0:
 		_prune_believers(zone_id)
