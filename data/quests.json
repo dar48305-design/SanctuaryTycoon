@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "quests": [
+    {
+      "id": "daily_purify",
+      "name": "Thanh tẩy 15 con chiên",
+      "stat": "purify",
+      "target": 15,
+      "description": "Cử nhân vật ra bãi và thanh tẩy con chiên bị xâm lấn.",
+      "reward": { "gold": 120, "faith": 40 }
+    },
+    {
+      "id": "daily_gold",
+      "name": "Thu 250 vàng từ các bãi",
+      "stat": "gold_earned",
+      "target": 250,
+      "description": "Nhặt chiến lợi phẩm còn rơi trên bãi.",
+      "reward": { "gold": 0, "faith": 60, "items": [ { "item_id": "blessed_herb", "quantity": 1 } ] }
+    },
+    {
+      "id": "daily_dispatch",
+      "name": "Cử 2 lượt nhân vật ra bãi",
+      "stat": "dispatch",
+      "target": 2,
+      "description": "Điều phối nhân vật từ Nhà thờ ra bãi săn.",
+      "reward": { "gold": 80, "materials": 2 }
+    }
+  ]
+}
