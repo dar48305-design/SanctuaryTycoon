@@ -1,16 +1,25 @@
 extends Control
 
-## Mobile inventory popup to inspect, sell, equip, or consume items on a selected character.
+## Mobile inventory popup with tabs per item category (equipment / medicine / gather / special).
 ## Each item card also shows which characters currently equip that item.
 
 signal toast_requested(message: String)
 
+const CATEGORIES := [
+	{ "id": "equipment", "label": "Trang bị", "type": "equipment", "empty": "Chưa có trang bị nào." },
+	{ "id": "consumable", "label": "Thuốc", "type": "consumable", "empty": "Chưa có thuốc nào." },
+	{ "id": "material", "label": "Thu thập", "type": "material", "empty": "Chưa có nguyên liệu nào." },
+	{ "id": "special", "label": "Đặc biệt", "type": "special", "empty": "Chưa có vật phẩm đặc biệt.\nMục này sẽ mở thêm ở bản sau." }
+]
+
 var _inventory_manager: InventoryManager = null
 var _zone_manager: ZoneManager = null
 var _selected_char_id: String = ""
+var _active_category: String = "equipment"
 
 @onready var btn_close: Button = $Panel/Margin/VBox/HeaderRow/BtnClose
 @onready var char_selector: OptionButton = $Panel/Margin/VBox/TargetRow/CharOption
+@onready var tabs: TabStrip = $Panel/Margin/VBox/Tabs
 @onready var equipped_title: Label = $Panel/Margin/VBox/EquippedTitle
 @onready var equipped_list: VBoxContainer = $Panel/Margin/VBox/EquippedList
 @onready var item_list: VBoxContainer = $Panel/Margin/VBox/Scroll/ItemList
@@ -22,6 +31,11 @@ func _ready() -> void:
 	btn_close.pressed.connect(close)
 	dim_bg.gui_input.connect(_on_dim_input)
 	char_selector.item_selected.connect(_on_char_selected)
+	var tab_defs: Array = []
+	for cat in CATEGORIES:
+		tab_defs.append({ "id": str(cat["id"]), "label": str(cat["label"]) })
+	tabs.set_tabs(tab_defs, _active_category)
+	tabs.tab_changed.connect(_on_category_changed)
 
 
 func setup(p_inventory_manager: InventoryManager, p_zone_manager: ZoneManager) -> void:
@@ -39,6 +53,25 @@ func open() -> void:
 
 func close() -> void:
 	visible = false
+
+
+func _on_category_changed(cat_id: String) -> void:
+	_active_category = cat_id
+	refresh()
+
+
+func _active_type() -> String:
+	for cat in CATEGORIES:
+		if str(cat["id"]) == _active_category:
+			return str(cat["type"])
+	return "equipment"
+
+
+func _empty_text() -> String:
+	for cat in CATEGORIES:
+		if str(cat["id"]) == _active_category:
+			return str(cat["empty"])
+	return "Túi đồ trống."
 
 
 func _rebuild_char_selector() -> void:
@@ -73,14 +106,8 @@ func refresh() -> void:
 	for child in item_list.get_children():
 		child.queue_free()
 
-	if GameManager.inventory.is_empty():
-		var empty_lbl := Label.new()
-		empty_lbl.add_theme_font_size_override("font_size", 26)
-		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		empty_lbl.text = "Túi đồ đang trống.\nHãy điều nhân vật ra bãi để thanh tẩy con chiên!"
-		item_list.add_child(empty_lbl)
-		return
-
+	var category_type := _active_type()
+	var has_any := false
 	var keys := GameManager.inventory.keys()
 	keys.sort()
 	for k in keys:
@@ -88,7 +115,19 @@ func refresh() -> void:
 		var qty := GameManager.get_item_count(item_id)
 		if qty <= 0:
 			continue
+		var item_data := DataLoader.get_item_data(item_id)
+		var item_type := str(item_data.get("type", "material"))
+		if item_type != category_type:
+			continue
+		has_any = true
 		item_list.add_child(_build_item_row(item_id, qty))
+
+	if not has_any:
+		var empty_lbl := Label.new()
+		empty_lbl.add_theme_font_size_override("font_size", 24)
+		empty_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty_lbl.text = _empty_text()
+		item_list.add_child(empty_lbl)
 
 
 func _refresh_equipped() -> void:
@@ -111,7 +150,7 @@ func _refresh_equipped() -> void:
 	equipped_title.text = "%s (%s) đang trang bị (%d/%d):" % [cls_name, _selected_char_id, equipped.size(), GameManager.MAX_EQUIP_SLOTS]
 	if equipped.is_empty():
 		var none_lbl := Label.new()
-		none_lbl.add_theme_font_size_override("font_size", 20)
+		none_lbl.add_theme_font_size_override("font_size", 18)
 		none_lbl.add_theme_color_override("font_color", Color(0.65, 0.68, 0.74, 1.0))
 		none_lbl.text = "  (Chưa gắn trang bị nào)"
 		equipped_list.add_child(none_lbl)
@@ -129,15 +168,15 @@ func _refresh_equipped() -> void:
 
 		var lbl := Label.new()
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lbl.add_theme_font_size_override("font_size", 22)
+		lbl.add_theme_font_size_override("font_size", 20)
 		var col: Color = _inventory_manager.get_rarity_color(rarity) if _inventory_manager != null else Color.WHITE
 		lbl.add_theme_color_override("font_color", col)
 		lbl.text = "• %s%s  [%s đang dùng]" % [item_name, (" (" + effect_text + ")") if not effect_text.is_empty() else "", _selected_char_id]
 		row.add_child(lbl)
 
 		var btn_unequip := Button.new()
-		btn_unequip.custom_minimum_size = Vector2(130.0, 52.0)
-		btn_unequip.add_theme_font_size_override("font_size", 20)
+		btn_unequip.custom_minimum_size = Vector2(120.0, 48.0)
+		btn_unequip.add_theme_font_size_override("font_size", 18)
 		btn_unequip.text = "Tháo"
 		btn_unequip.pressed.connect(func() -> void:
 			if _inventory_manager != null and _inventory_manager.unequip_item(item_id, _selected_char_id, _zone_manager):
@@ -180,19 +219,18 @@ func _build_item_row(item_id: String, qty: int) -> Control:
 	var effect_text: String = _format_item_effect(data.get("effect", {}))
 
 	var card := PanelContainer.new()
-	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 16)
-	margin.add_theme_constant_override("margin_right", 16)
-	margin.add_theme_constant_override("margin_top", 12)
-	margin.add_theme_constant_override("margin_bottom", 12)
-	card.add_child(margin)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.19, 0.22, 0.30, 1.0)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(12)
+	card.add_theme_stylebox_override("panel", sb)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 8)
-	margin.add_child(vbox)
+	vbox.add_theme_constant_override("separation", 6)
+	card.add_child(vbox)
 
 	var title := Label.new()
-	title.add_theme_font_size_override("font_size", 26)
+	title.add_theme_font_size_override("font_size", 24)
 	var color: Color = _inventory_manager.get_rarity_color(rarity) if _inventory_manager != null else Color.WHITE
 	title.add_theme_color_override("font_color", color)
 	title.text = "%s  ×%d  (%dV/cái)" % [item_name, qty, sell_value]
@@ -201,7 +239,7 @@ func _build_item_row(item_id: String, qty: int) -> Control:
 	var owners := _get_item_owners(item_id)
 	if not owners.is_empty():
 		var owner_lbl := Label.new()
-		owner_lbl.add_theme_font_size_override("font_size", 20)
+		owner_lbl.add_theme_font_size_override("font_size", 18)
 		owner_lbl.add_theme_color_override("font_color", Color(0.55, 0.9, 0.65, 1.0))
 		owner_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		owner_lbl.text = "Đang trang bị bởi: %s" % ", ".join(owners)
@@ -212,7 +250,7 @@ func _build_item_row(item_id: String, qty: int) -> Control:
 		detail = "[%s] %s" % [effect_text, desc] if not desc.is_empty() else effect_text
 	if not detail.is_empty():
 		var desc_lbl := Label.new()
-		desc_lbl.add_theme_font_size_override("font_size", 20)
+		desc_lbl.add_theme_font_size_override("font_size", 18)
 		desc_lbl.add_theme_color_override("font_color", Color(0.8, 0.82, 0.88, 1.0))
 		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		desc_lbl.text = detail
@@ -225,8 +263,8 @@ func _build_item_row(item_id: String, qty: int) -> Control:
 	if item_type == "consumable" and not _selected_char_id.is_empty():
 		var btn_use := Button.new()
 		btn_use.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn_use.custom_minimum_size = Vector2(0.0, 62.0)
-		btn_use.add_theme_font_size_override("font_size", 22)
+		btn_use.custom_minimum_size = Vector2(0.0, 58.0)
+		btn_use.add_theme_font_size_override("font_size", 20)
 		btn_use.text = "Dùng"
 		btn_use.pressed.connect(func() -> void:
 			if _inventory_manager != null and _inventory_manager.use_consumable(item_id, _selected_char_id, _zone_manager):
@@ -236,8 +274,8 @@ func _build_item_row(item_id: String, qty: int) -> Control:
 	elif item_type == "equipment" and not _selected_char_id.is_empty():
 		var btn_eq := Button.new()
 		btn_eq.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn_eq.custom_minimum_size = Vector2(0.0, 62.0)
-		btn_eq.add_theme_font_size_override("font_size", 22)
+		btn_eq.custom_minimum_size = Vector2(0.0, 58.0)
+		btn_eq.add_theme_font_size_override("font_size", 20)
 		btn_eq.text = "Trang bị"
 		btn_eq.pressed.connect(func() -> void:
 			if _inventory_manager != null and _inventory_manager.equip_item(item_id, _selected_char_id, _zone_manager):
@@ -247,8 +285,8 @@ func _build_item_row(item_id: String, qty: int) -> Control:
 
 	var btn_sell_one := Button.new()
 	btn_sell_one.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_sell_one.custom_minimum_size = Vector2(0.0, 62.0)
-	btn_sell_one.add_theme_font_size_override("font_size", 22)
+	btn_sell_one.custom_minimum_size = Vector2(0.0, 58.0)
+	btn_sell_one.add_theme_font_size_override("font_size", 20)
 	btn_sell_one.text = "Bán 1 (+%dV)" % sell_value
 	btn_sell_one.pressed.connect(func() -> void:
 		if _inventory_manager != null:
@@ -260,8 +298,8 @@ func _build_item_row(item_id: String, qty: int) -> Control:
 	if qty > 1:
 		var btn_sell_all := Button.new()
 		btn_sell_all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn_sell_all.custom_minimum_size = Vector2(0.0, 62.0)
-		btn_sell_all.add_theme_font_size_override("font_size", 22)
+		btn_sell_all.custom_minimum_size = Vector2(0.0, 58.0)
+		btn_sell_all.add_theme_font_size_override("font_size", 20)
 		btn_sell_all.text = "Bán hết (+%dV)" % (sell_value * qty)
 		btn_sell_all.pressed.connect(func() -> void:
 			if _inventory_manager != null:
