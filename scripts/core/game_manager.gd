@@ -81,7 +81,7 @@ func new_game() -> void:
 		_create_character_entry("nun_01", "nun", 1, 0)
 	]
 	inventory = {}
-	meta = { "last_seen": 0, "auto_dispatch": false }
+	meta = _default_meta()
 	auto_dispatch = false
 	last_offline_result = {}
 	_refresh_unlocked_zones()
@@ -147,12 +147,9 @@ func load_game() -> bool:
 	unlocked_zones = []
 	_refresh_unlocked_zones()
 
-	var raw_meta: Variant = data.get("meta", {})
-	meta = { "last_seen": 0, "auto_dispatch": false }
-	if typeof(raw_meta) == TYPE_DICTIONARY:
-		meta["last_seen"] = int((raw_meta as Dictionary).get("last_seen", 0))
-		meta["auto_dispatch"] = bool((raw_meta as Dictionary).get("auto_dispatch", false))
+	meta = _normalize_meta(data.get("meta", {}))
 	auto_dispatch = bool(meta.get("auto_dispatch", false))
+	_refresh_daily_quests()
 
 	_dirty = false
 	_autosave_timer = 0.0
@@ -256,7 +253,8 @@ func _get_building_config(building: String) -> Dictionary:
 
 func get_church_reward_multiplier() -> float:
 	var main_lv := get_church_level("main")
-	return 1.0 + float(main_lv - 1) * 0.12
+	var relic_bonus := get_relic_bonuses()
+	return 1.0 + float(main_lv - 1) * 0.12 + float(relic_bonus.get("reward_pct", 0.0))
 
 
 func get_max_roster_size() -> int:
@@ -316,11 +314,14 @@ func assign_character_zone(char_id: String, zone_id: int) -> bool:
 	var entry := get_character(char_id)
 	if entry.is_empty():
 		return false
-	if int(entry.get("current_zone", 0)) == zone_id:
+	var prev_zone := int(entry.get("current_zone", 0))
+	if prev_zone == zone_id:
 		return true
 	entry["current_zone"] = zone_id
 	mark_dirty()
 	characters_changed.emit(characters)
+	if zone_id > 0 and prev_zone == 0:
+		add_quest_progress("dispatch", 1)
 	return true
 
 
@@ -551,13 +552,15 @@ func get_character_effective_stats(char_id: String, priest_buff_mult: float = 1.
 	var mess_mult := 1.0 + float(get_church_level("mess_hall") - 1) * 0.15
 	var dorm_mult := 1.0 + float(get_church_level("dormitory") - 1) * 0.05
 
-	eff["max_hp"] = float(eff.get("max_hp", 100.0)) * (1.0 + float(skill_totals.get("max_hp_pct", 0.0))) * star_mult * dorm_mult
+	var relic_bonus := get_relic_bonuses()
+	eff["max_hp"] = float(eff.get("max_hp", 100.0)) * (1.0 + float(skill_totals.get("max_hp_pct", 0.0))) * (1.0 + float(relic_bonus.get("max_hp_pct", 0.0))) * star_mult * dorm_mult
 	eff["max_stamina"] = (float(eff.get("max_stamina", 100.0)) + float(skill_totals.get("max_stamina_flat", 0.0))) \
-		* (1.0 + float(skill_totals.get("max_stamina_pct", 0.0))) * star_mult * mess_mult
+		* (1.0 + float(skill_totals.get("max_stamina_pct", 0.0))) * (1.0 + float(relic_bonus.get("max_stamina_pct", 0.0))) * star_mult * mess_mult
 	eff["move_speed"] = float(eff.get("move_speed", 180.0)) * (1.0 + float(skill_totals.get("move_speed_pct", 0.0)))
 	eff["aoe_radius"] = float(eff.get("aoe_radius", 0.0)) + float(skill_totals.get("aoe_radius_flat", 0.0))
 	eff["buff_multiplier"] = float(eff.get("buff_multiplier", 1.0)) + float(skill_totals.get("buff_multiplier_flat", 0.0))
 	eff["purify_power"] = (float(eff.get("purify_power", 15.0)) * (1.0 + float(skill_totals.get("purify_power_pct", 0.0))) \
+		* (1.0 + float(relic_bonus.get("purify_power_pct", 0.0))) \
 		+ float(skill_totals.get("purify_power_flat", 0.0))) * altar_mult * priest_buff_mult * star_mult + purify_bonus
 	eff["rest_rate"] = float(eff.get("rest_rate", 14.0)) * infirmary_mult * (1.0 + float(skill_totals.get("rest_rate_pct", 0.0)))
 	return eff
@@ -644,6 +647,209 @@ func _normalize_character(entry: Dictionary) -> Dictionary:
 		"hp": hp,
 		"equipped_items": equipped
 	}
+
+
+# --- Relics & daily quests (Evil Hunter Tycoon style collection/quests) -----------
+
+func _default_meta() -> Dictionary:
+	return {
+		"last_seen": 0,
+		"auto_dispatch": false,
+		"relics": [],
+		"quests": { "day": _today_index(), "progress": {}, "claimed": [] }
+	}
+
+
+func _today_index() -> int:
+	return int(Time.get_unix_time_from_system() / 86400.0)
+
+
+func _normalize_meta(raw: Variant) -> Dictionary:
+	var out := _default_meta()
+	if typeof(raw) != TYPE_DICTIONARY:
+		return out
+	var raw_dict: Dictionary = raw
+	out["last_seen"] = int(raw_dict.get("last_seen", 0))
+	out["auto_dispatch"] = bool(raw_dict.get("auto_dispatch", false))
+	var relic_list: Array = []
+	var raw_relics: Variant = raw_dict.get("relics", [])
+	if typeof(raw_relics) == TYPE_ARRAY:
+		for rid in (raw_relics as Array):
+			var rid_str := str(rid)
+			if not DataLoader.get_relic_data(rid_str).is_empty() and not relic_list.has(rid_str):
+				relic_list.append(rid_str)
+	out["relics"] = relic_list
+	var raw_quests: Variant = raw_dict.get("quests", {})
+	if typeof(raw_quests) == TYPE_DICTIONARY:
+		var qd: Dictionary = raw_quests
+		var progress: Dictionary = {}
+		var raw_progress: Variant = qd.get("progress", {})
+		if typeof(raw_progress) == TYPE_DICTIONARY:
+			for k in (raw_progress as Dictionary).keys():
+				progress[str(k)] = maxi(0, int((raw_progress as Dictionary)[k]))
+		var claimed: Array = []
+		var raw_claimed: Variant = qd.get("claimed", [])
+		if typeof(raw_claimed) == TYPE_ARRAY:
+			for qid in (raw_claimed as Array):
+				claimed.append(str(qid))
+		out["quests"] = { "day": int(qd.get("day", 0)), "progress": progress, "claimed": claimed }
+	return out
+
+
+func _refresh_daily_quests() -> void:
+	var today := _today_index()
+	var quests_state: Dictionary = meta.get("quests", {})
+	if int(quests_state.get("day", 0)) == today:
+		return
+	meta["quests"] = { "day": today, "progress": {}, "claimed": [] }
+	mark_dirty()
+
+
+func get_unlocked_relics() -> Array:
+	var out: Array = []
+	var raw: Variant = meta.get("relics", [])
+	if typeof(raw) == TYPE_ARRAY:
+		for rid in (raw as Array):
+			out.append(str(rid))
+	return out
+
+
+func is_relic_unlocked(relic_id: String) -> bool:
+	return get_unlocked_relics().has(relic_id)
+
+
+func get_relic_set_progress(set_id: String) -> Dictionary:
+	var total := 0
+	var owned := 0
+	for rid in DataLoader.get_all_relics().keys():
+		var relic := DataLoader.get_relic_data(str(rid))
+		if str(relic.get("set", "")) != set_id:
+			continue
+		total += 1
+		if is_relic_unlocked(str(rid)):
+			owned += 1
+	return { "owned": owned, "total": total, "complete": total > 0 and owned >= total }
+
+
+func get_relic_bonuses() -> Dictionary:
+	var totals: Dictionary = {}
+	for rid in get_unlocked_relics():
+		var relic := DataLoader.get_relic_data(str(rid))
+		var eff: Variant = relic.get("effect", {})
+		if typeof(eff) == TYPE_DICTIONARY:
+			for k in (eff as Dictionary).keys():
+				totals[str(k)] = float(totals.get(str(k), 0.0)) + float((eff as Dictionary)[k])
+	for set_id in DataLoader.relic_sets.keys():
+		var prog := get_relic_set_progress(str(set_id))
+		if not bool(prog.get("complete", false)):
+			continue
+		var set_data := DataLoader.get_relic_set_data(str(set_id))
+		var bonus: Variant = set_data.get("bonus", {})
+		if typeof(bonus) == TYPE_DICTIONARY:
+			for k in (bonus as Dictionary).keys():
+				totals[str(k)] = float(totals.get(str(k), 0.0)) + float((bonus as Dictionary)[k])
+	return totals
+
+
+func unlock_relic(relic_id: String) -> bool:
+	var relic := DataLoader.get_relic_data(relic_id)
+	if relic.is_empty() or is_relic_unlocked(relic_id):
+		return false
+	var cost_item := str(relic.get("cost_item", "ancient_relic"))
+	var cost := maxi(1, int(relic.get("cost", 1)))
+	if not remove_item(cost_item, cost):
+		return false
+	var unlocked: Array = get_unlocked_relics()
+	unlocked.append(relic_id)
+	meta["relics"] = unlocked
+	mark_dirty()
+	characters_changed.emit(characters)
+	save_game()
+	return true
+
+
+func add_quest_progress(stat: String, amount: int) -> void:
+	if stat.is_empty() or amount <= 0:
+		return
+	_refresh_daily_quests()
+	var quests_state: Dictionary = meta.get("quests", {})
+	var progress_raw: Variant = quests_state.get("progress", {})
+	var progress: Dictionary = progress_raw if typeof(progress_raw) == TYPE_DICTIONARY else {}
+	var changed := false
+	for qid in DataLoader.get_all_quests().keys():
+		var quest: Dictionary = DataLoader.get_all_quests()[qid]
+		if str(quest.get("stat", "")) != stat:
+			continue
+		var target := maxi(1, int(quest.get("target", 1)))
+		var cur := int(progress.get(str(qid), 0))
+		if cur >= target:
+			continue
+		progress[str(qid)] = mini(target, cur + amount)
+		changed = true
+	if changed:
+		quests_state["progress"] = progress
+		meta["quests"] = quests_state
+		mark_dirty()
+
+
+func get_quest_progress(quest_id: String) -> int:
+	_refresh_daily_quests()
+	var quest: Dictionary = DataLoader.get_all_quests().get(quest_id, {}) as Dictionary
+	var target := maxi(1, int(quest.get("target", 1)))
+	var quests_state: Dictionary = meta.get("quests", {})
+	var progress: Variant = quests_state.get("progress", {})
+	if typeof(progress) != TYPE_DICTIONARY:
+		return 0
+	return clampi(int((progress as Dictionary).get(quest_id, 0)), 0, target)
+
+
+func is_quest_claimed(quest_id: String) -> bool:
+	_refresh_daily_quests()
+	var quests_state: Dictionary = meta.get("quests", {})
+	var claimed: Variant = quests_state.get("claimed", [])
+	return typeof(claimed) == TYPE_ARRAY and (claimed as Array).has(quest_id)
+
+
+func is_quest_complete(quest_id: String) -> bool:
+	var quest: Dictionary = DataLoader.get_all_quests().get(quest_id, {}) as Dictionary
+	if quest.is_empty():
+		return false
+	return get_quest_progress(quest_id) >= maxi(1, int(quest.get("target", 1)))
+
+
+func claim_quest(quest_id: String) -> bool:
+	if is_quest_claimed(quest_id) or not is_quest_complete(quest_id):
+		return false
+	var quest: Dictionary = DataLoader.get_all_quests().get(quest_id, {}) as Dictionary
+	if quest.is_empty():
+		return false
+	var reward: Dictionary = quest.get("reward", {})
+	var gold := int(reward.get("gold", 0))
+	var faith := int(reward.get("faith", 0))
+	var materials := int(reward.get("materials", 0))
+	if gold > 0:
+		add_resource("gold", gold)
+	if faith > 0:
+		add_resource("faith", faith)
+	if materials > 0:
+		add_resource("materials", materials)
+	var items: Variant = reward.get("items", [])
+	if typeof(items) == TYPE_ARRAY:
+		for raw in (items as Array):
+			if typeof(raw) == TYPE_DICTIONARY:
+				add_item(str((raw as Dictionary).get("item_id", "")), int((raw as Dictionary).get("quantity", 1)))
+	var quests_state: Dictionary = meta.get("quests", {})
+	var claimed: Array = []
+	var raw_claimed: Variant = quests_state.get("claimed", [])
+	if typeof(raw_claimed) == TYPE_ARRAY:
+		claimed = (raw_claimed as Array).duplicate()
+	if not claimed.has(quest_id):
+		claimed.append(quest_id)
+	quests_state["claimed"] = claimed
+	meta["quests"] = quests_state
+	mark_dirty()
+	save_game()
+	return true
 
 
 func _normalize_int_dict(raw: Variant) -> Dictionary:
