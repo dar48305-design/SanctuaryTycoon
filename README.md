@@ -10,12 +10,17 @@ Game tycoon quản lý nhà thờ 2D chơi đơn **offline trên Android**, xây
 
 ## Kiến trúc hiện tại
 - **Autoloads** (theo thứ tự trong `project.godot`): `DataLoader` → `SaveManager` → `GameManager` → `LocalAssetLoader`.
-- **Dữ liệu tĩnh (`data/`):** `classes.json` (4 class), `zones.json` (3 bãi), `items.json` (8 item).
+- **Dữ liệu tĩnh (`data/`):** `classes.json` (4 class), `zones.json` (3 bãi), `items.json` (9 item, gồm 1 item loại `special`), `skills.json` (3 class × 3 tầng × 3 nhánh).
 - **Mở khóa bãi:** Bãi 2 cần Chính điện Lv.2, Bãi 3 cần Chính điện Lv.3 (`unlock_church_level` trong `zones.json`).
 - **Xuất APK:** preset Android có sẵn trong `export_presets.cfg`; xem `ANDROID_BUILD.md`.
-- **State Machine (`scripts/characters/`):** `IDLE` → `MOVE_TO_ZONE` → `CHASE_ATTACK` → `COLLECT_LOOT` → `RETURN_TO_CHURCH` → `REST`.
+- **State Machine (`scripts/characters/`):** `IDLE` → `MOVE_TO_ZONE` → `CHASE_ATTACK` → `COLLECT_LOOT` → `RETURN_TO_CHURCH` → `REST`, thêm `FLEE` khi HP ≤ 35%. Quái cũng đuổi và đánh NPC nhưng bị giữ trong bãi.
+- **Cấp & sao:** thanh tẩy quái nhận EXP → đủ 100% lên cấp → Lv.100 thăng sao (tối đa 7 sao).
+- **Kỹ năng:** 3 class × 3 tầng × 3 nhánh, tốn điểm kỹ năng; mở popup từ nút `Kỹ năng` trong ô nhân vật.
+- **AFK:** `scripts/core/afk_progress.gd` — mô phỏng lúc tắt app (tối đa 12 giờ) và tua thời gian trong `Thêm → AFK`.
+- **Thanh thông số cố định:** dưới tiêu đề hiện `AFK hh:mm:ss • +Vàng/Tín ngưỡng mỗi giờ • Tốc độ • Tự động`.
+- **Focus NPC:** bấm `Focus` trong dashboard hoặc chạm nhân vật trên bản đồ để theo dõi (viền vàng + tự chuyển khu).
 - **Managers (`scripts/managers/`):** `InventoryManager`, `WaveSpawner`, `ZoneManager`.
-- **UI & Scene (`scenes/` + `scripts/ui/`):** `ChurchView`, `ZoneView` (dùng chung cho Bãi 1/2/3), `DispatchPopup`, `InventoryPopup`, `OptionPopup` (menu phụ), `MainController`. Nút hành động nằm ở thanh đáy: `Nhân vật` / `Túi đồ` / `Thêm ...` + tab khu.
+- **UI & Scene (`scenes/` + `scripts/ui/`):** `ChurchView` (5 khối công trình + sàn nghỉ), `ZoneView` (dùng chung cho Bãi 1/2/3), `DispatchPopup` (lưới ô 2 cột), `InventoryPopup` (4 tab: Trang bị/Thuốc/Thu thập/Đặc biệt), `OptionPopup` (bottom-sheet gọn, tab Cài đặt/AFK), `SkillPopup` (tab theo tầng), `MainController`. Nút hành động nằm ở thanh đáy: `Nhân vật` / `Túi đồ` / `Thêm ...` + tab khu. Mọi popup dùng chung `TabStrip` (`scripts/ui/tab_strip.gd`) và `DragScroll` (`scripts/ui/drag_scroll.gd`).
 
 ## Lưu ý tài nguyên riêng
 - Thư mục `local_assets/` đã được đưa vào `.gitignore` và tuyệt đối **không commit** lên Git.

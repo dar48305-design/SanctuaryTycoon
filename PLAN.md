@@ -20,7 +20,11 @@
 - **Vòng lặp gameplay:**
   - Con chiên bị quái xâm lấn xuất hiện theo wave tại 3 bãi.
   - Người chơi điều phối Nun / Thánh nữ / Linh mục đến từng bãi cụ thể.
-  - Nhân vật chạy State Machine: `IDLE` → `MOVE_TO_ZONE` → `CHASE_ATTACK` → `COLLECT_LOOT` → `RETURN_TO_CHURCH` → `REST`.
+  - Nhân vật chạy State Machine: `IDLE` → `MOVE_TO_ZONE` → `CHASE_ATTACK` → `COLLECT_LOOT` → `RETURN_TO_CHURCH` → `REST`, và `FLEE` khi máu thấp (≤35%): chạy về Nhà thờ, quái đuổi theo nhưng không rời khỏi bãi.
+  - Mỗi lần thanh tẩy quái nhận EXP; đủ 100% thanh EXP thì lên cấp (cấp càng cao càng cần nhiều EXP), đạt Lv.100 thì thăng 1 sao (tối đa 7 sao).
+  - 3 class mỗi class có 3 tầng kỹ năng, mỗi tầng 3 nhánh (`data/skills.json`), tốn điểm kỹ năng nhận khi lên cấp/thăng sao.
+  - Nhà thờ có 5 khối công trình (Chính điện, Bệnh xá, Bàn thờ, Nhà ăn, Ký túc xá) kiểu Evil Hunter Tycoon.
+  - AFK farm: khi tắt app, tiến trình theo luồng hiện tại được mô phỏng lại khi mở app (`meta.last_seen`); có thêm tua thời gian (+10 phút/+1 giờ/+4 giờ/+8 giờ) tính đủ item, tiền, EXP.
   - Nhận item rơi ra → nâng cấp nhân vật và nhà thờ → mở khóa hiệu suất cao hơn ở các bãi sâu.
 
 ## 4. Kiến trúc thư mục
@@ -32,15 +36,18 @@
 - `scripts/core/`: `game_manager.gd`, `save_manager.gd`, `data_loader.gd`.
 - `scripts/characters/`: `character_base.gd`, `state_machine.gd` và các state rời.
 - `scripts/managers/`: `zone_manager.gd`, `wave_spawner.gd`, `inventory_manager.gd`.
-- `data/`: `classes.json`, `zones.json`, `items.json`.
+- `data/`: `classes.json`, `zones.json`, `items.json`, `skills.json`.
+- `scripts/core/afk_progress.gd`: mô phỏng AFK/time skip.
+- `scripts/ui/tab_strip.gd`, `scripts/ui/drag_scroll.gd`: tab và cuộn dùng chung cho mọi menu/popup.
 
 ## 5. Định dạng Save Local (JSON)
 Lưu tại `user://save_data.json`:
 - `resources`: vàng/tín ngưỡng, vật liệu cơ bản.
 - `church_level`: cấp độ nhà thờ và các công trình phụ.
-- `characters`: danh sách id, class, level, stats, current_zone, stamina, equipped_items.
+- `characters`: danh sách id, class, level, star, exp, skill_points, skills, stats, current_zone, stamina, hp, equipped_items.
 - `inventory`: danh sách `{ item_id: quantity }`.
 - `unlocked_zones`: `[1, 2, 3]`.
+- `meta` (bổ sung cho AFK): `{ "last_seen": <unix giây>, "auto_dispatch": true/false }`.
 
 ## 6. Lộ trình MVP
 - **Phase 1 — Core Loop (Tuần 1):** Khung scene 4 khu vực, 1 bãi hoạt động, spawn con chiên bị xâm lấn, điều phối 1 nhân vật đi thanh tẩy, rơi đồ, tự quay về nhà thờ hồi stamina.
