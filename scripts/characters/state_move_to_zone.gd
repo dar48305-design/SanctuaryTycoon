@@ -21,6 +21,13 @@ func update(delta: float) -> void:
 			request_transition("IDLE")
 		return
 
+	if character.is_hp_low():
+		if character.active_area == 0:
+			request_transition("REST")
+		else:
+			request_transition("FLEE")
+		return
+
 	if character.is_stamina_low():
 		if character.active_area == 0:
 			request_transition("REST")

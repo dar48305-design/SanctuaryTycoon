@@ -1,6 +1,7 @@
 extends CharacterState
 
-## CHASE_ATTACK: pursues corrupted believers (they wander/flee) and attacks them while in range.
+## CHASE_ATTACK: pursues corrupted believers (monsters chase characters too) and attacks
+## them while in range. Low HP makes the character flee back to Church.
 
 const ATTACK_INTERVAL := 0.55
 const CHASE_SPEED_MULT := 1.18
@@ -24,6 +25,10 @@ func update(delta: float) -> void:
 
 	if character.active_area != character.assigned_zone:
 		request_transition("MOVE_TO_ZONE")
+		return
+
+	if character.is_hp_low():
+		request_transition("FLEE")
 		return
 
 	if character.stamina <= 0.0:

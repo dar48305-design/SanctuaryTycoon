@@ -13,6 +13,10 @@ func update(delta: float) -> void:
 	if character == null or character.world == null:
 		return
 
+	if character.is_hp_low() and character.active_area > 0:
+		request_transition("FLEE")
+		return
+
 	if _pickup_delay > 0.0:
 		_pickup_delay -= delta
 		return
