@@ -7,7 +7,9 @@
 4. Repo đã có sẵn `export_presets.cfg` với preset **Android**: `arm64-v8a`, `package/unique_name = com.personal.sanctuarytycoon`, `package/name = Sanctuary Tycoon`, không xin quyền Internet (game chạy offline 100%), xuất ra `build/SanctuaryTycoon.apk` (thư mục `build/` đã nằm trong `.gitignore`). Không cần tạo preset mới.
    - Hướng màn hình dọc đã đặt trong `project.godot` (`window/handheld/orientation=1`).
    - Lần đầu xuất, khai báo debug keystore tại **Editor Settings → Export → Android**.
-5. Nhấn **Export Project…** (hoặc chạy `godot --headless --export-release "Android" build/SanctuaryTycoon.apk`).
+5. Nhấn **Export Project…** (hoặc chạy `godot --headless --export-debug "Android" build/SanctuaryTycoon.apk`).
+   - Bản `--export-debug` chỉ cần debug keystore ở Bước 4.
+   - Lệnh `--export-release "Android"` cần **release keystore**: khai báo `keystore/release`, `keystore/release_user`, `keystore/release_password` trong `export_presets.cfg` (hoặc nhập ở Project → Export → Android → Keystore). Nếu không có, Godot báo `Could not find keystore, unable to export.`
 6. Biểu tượng app chưa có trong repo (trường launcher icon để trống). Thêm ảnh 192×192 tại **Project → Export → Android → Launcher Icons** nếu muốn APK có icon riêng.
 
 ## 2. Đặt tài nguyên riêng (`local_assets/`)
