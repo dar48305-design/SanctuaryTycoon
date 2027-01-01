@@ -110,7 +110,8 @@ func equip_item(item_id: String, char_id: String, zone_manager: Node = null) -> 
 		zone_manager.notify_character_stats_updated(char_id)
 
 	var item_name := str(item_data.get("name", item_id))
-	inventory_action.emit("Đã trang bị %s" % item_name)
+	var cls_name := str(DataLoader.get_class_data(str(char_entry.get("class", "nun"))).get("name", ""))
+	inventory_action.emit("Đã trang bị %s cho %s (%s)" % [item_name, cls_name, char_id])
 	GameManager.save_game()
 	return true
 
@@ -127,6 +128,9 @@ func unequip_item(item_id: String, char_id: String, zone_manager: Node = null) -
 	char_entry["equipped_items"] = equipped
 	GameManager.add_item(item_id, 1)
 	GameManager.characters_changed.emit(GameManager.characters)
+	var unequip_name := str(DataLoader.get_item_data(item_id).get("name", item_id))
+	var unequip_cls := str(DataLoader.get_class_data(str(char_entry.get("class", "nun"))).get("name", ""))
+	inventory_action.emit("Đã tháo %s khỏi %s (%s)" % [unequip_name, unequip_cls, char_id])
 	if zone_manager != null and zone_manager.has_method("notify_character_stats_updated"):
 		zone_manager.notify_character_stats_updated(char_id)
 	GameManager.save_game()

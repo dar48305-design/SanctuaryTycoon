@@ -115,6 +115,20 @@ func _build_character_card(entry: Dictionary) -> Control:
 	]
 	top_row.add_child(info)
 
+	# Small avatar swatch (same palette as the character on the map) so each nun is easy to tell apart.
+	var avatar := ColorRect.new()
+	avatar.custom_minimum_size = Vector2(44.0, 44.0)
+	avatar.color = CharacterBase.get_avatar_palette(class_id, char_id).get("body", Color(0.32, 0.56, 0.92, 1.0))
+	var accent := ColorRect.new()
+	accent.color = CharacterBase.get_avatar_palette(class_id, char_id).get("accent", Color(0.9, 0.92, 1.0, 1.0))
+	accent.offset_left = 0.0
+	accent.offset_top = 0.0
+	accent.offset_right = 44.0
+	accent.offset_bottom = 13.0
+	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	avatar.add_child(accent)
+	top_row.add_child(avatar)
+
 	var lv_cost := GameManager.get_character_level_up_cost(char_id)
 	var btn_lv := Button.new()
 	btn_lv.custom_minimum_size = Vector2(160.0, 56.0)
@@ -138,6 +152,14 @@ func _build_character_card(entry: Dictionary) -> Control:
 		float(eff.get("rest_rate", 14.0))
 	]
 	vbox.add_child(stats_lbl)
+
+	var eq_names := _get_equipped_names(entry)
+	var eq_lbl := Label.new()
+	eq_lbl.add_theme_font_size_override("font_size", 20)
+	eq_lbl.add_theme_color_override("font_color", Color(0.6, 0.9, 0.7, 1.0))
+	eq_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	eq_lbl.text = "Đang trang bị: %s" % (eq_names if not eq_names.is_empty() else "(trống)")
+	vbox.add_child(eq_lbl)
 
 	var stam_bar := ProgressBar.new()
 	stam_bar.custom_minimum_size = Vector2(0.0, 22.0)
@@ -177,6 +199,17 @@ func _build_character_card(entry: Dictionary) -> Control:
 		btn_row.add_child(btn)
 
 	return card
+
+
+func _get_equipped_names(entry: Dictionary) -> String:
+	var raw_eq: Variant = entry.get("equipped_items", [])
+	if typeof(raw_eq) != TYPE_ARRAY:
+		return ""
+	var names: Array[String] = []
+	for raw_id in raw_eq:
+		var item_id := str(raw_id)
+		names.append(str(DataLoader.get_item_data(item_id).get("name", item_id)))
+	return ", ".join(names)
 
 
 func _on_assign(char_id: String, zone_id: int, label: String) -> void:
