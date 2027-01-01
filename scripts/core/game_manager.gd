@@ -193,6 +193,99 @@ func get_zone_unlock_level(zone_id: int) -> int:
 	return maxi(1, int(zone_data.get("unlock_church_level", 1)))
 
 
+# --- Hunting ground difficulty & density (Evil Hunter Tycoon style) -------------
+
+func _default_zone_setting() -> Dictionary:
+	return { "difficulty": "normal", "density": "normal" }
+
+
+func get_zone_setting(zone_id: int) -> Dictionary:
+	var out := _default_zone_setting()
+	var all: Variant = meta.get("zone_settings", {})
+	if typeof(all) != TYPE_DICTIONARY:
+		return out
+	var raw: Variant = (all as Dictionary).get(str(zone_id), null)
+	if typeof(raw) == TYPE_DICTIONARY:
+		var d: Dictionary = raw
+		var diff_id := str(d.get("difficulty", "normal"))
+		var dens_id := str(d.get("density", "normal"))
+		if not DataLoader.get_difficulty_data(diff_id).is_empty():
+			out["difficulty"] = diff_id
+		if not DataLoader.get_density_data(dens_id).is_empty():
+			out["density"] = dens_id
+	return out
+
+
+func get_zone_difficulty(zone_id: int) -> String:
+	return str(get_zone_setting(zone_id).get("difficulty", "normal"))
+
+
+func get_zone_density(zone_id: int) -> String:
+	return str(get_zone_setting(zone_id).get("density", "normal"))
+
+
+func is_difficulty_unlocked(difficulty_id: String) -> bool:
+	var data := DataLoader.get_difficulty_data(difficulty_id)
+	if data.is_empty():
+		return false
+	return get_church_level("main") >= maxi(1, int(data.get("unlock_church_level", 1)))
+
+
+func is_density_unlocked(density_id: String) -> bool:
+	var data := DataLoader.get_density_data(density_id)
+	if data.is_empty():
+		return false
+	return get_church_level("main") >= maxi(1, int(data.get("unlock_church_level", 1)))
+
+
+func set_zone_difficulty(zone_id: int, difficulty_id: String) -> bool:
+	if not is_zone_unlocked(zone_id) or not is_difficulty_unlocked(difficulty_id):
+		return false
+	_set_zone_setting_value(zone_id, "difficulty", difficulty_id)
+	return true
+
+
+func set_zone_density(zone_id: int, density_id: String) -> bool:
+	if not is_zone_unlocked(zone_id) or not is_density_unlocked(density_id):
+		return false
+	_set_zone_setting_value(zone_id, "density", density_id)
+	return true
+
+
+func _set_zone_setting_value(zone_id: int, key: String, value: String) -> void:
+	var all: Dictionary = {}
+	var raw_all: Variant = meta.get("zone_settings", {})
+	if typeof(raw_all) == TYPE_DICTIONARY:
+		all = (raw_all as Dictionary).duplicate(true)
+	var setting: Dictionary = get_zone_setting(zone_id)
+	setting[key] = value
+	all[str(zone_id)] = setting
+	meta["zone_settings"] = all
+	mark_dirty()
+
+
+## Combined modifiers of a zone: base zone data x difficulty x density.
+func get_zone_modifiers(zone_id: int) -> Dictionary:
+	var data := DataLoader.get_zone_data(zone_id)
+	var diff := DataLoader.get_difficulty_data(get_zone_difficulty(zone_id))
+	var dens := DataLoader.get_density_data(get_zone_density(zone_id))
+	var hp_mult := float(data.get("corruption_hp_mult", 1.0)) * float(diff.get("hp_mult", 1.0))
+	var reward_mult := float(data.get("reward_mult", 1.0)) * float(diff.get("reward_mult", 1.0)) * float(dens.get("reward_mult", 1.0))
+	var spawn_interval := maxf(0.8, float(data.get("spawn_interval", 4.0)) * float(dens.get("spawn_interval_mult", 1.0)))
+	var max_believers := maxi(1, int(round(float(data.get("max_believers", 4)) * float(dens.get("count_mult", 1.0)))))
+	return {
+		"hp_mult": hp_mult,
+		"reward_mult": reward_mult,
+		"spawn_interval": spawn_interval,
+		"max_believers": max_believers,
+		"monster_damage_mult": float(diff.get("damage_mult", 1.0)) * float(dens.get("damage_mult", 1.0)),
+		"loot_chance_mult": float(diff.get("loot_chance_mult", 1.0)),
+		"kill_rate_mult": float(dens.get("kill_rate_mult", 1.0)),
+		"difficulty": get_zone_difficulty(zone_id),
+		"density": get_zone_density(zone_id)
+	}
+
+
 func _refresh_unlocked_zones() -> void:
 	var main_lv := get_church_level("main")
 	var unlocked: Array[int] = []
@@ -656,7 +749,8 @@ func _default_meta() -> Dictionary:
 		"last_seen": 0,
 		"auto_dispatch": false,
 		"relics": [],
-		"quests": { "day": _today_index(), "progress": {}, "claimed": [] }
+		"quests": { "day": _today_index(), "progress": {}, "claimed": [] },
+		"zone_settings": {}
 	}
 
 
@@ -693,6 +787,26 @@ func _normalize_meta(raw: Variant) -> Dictionary:
 			for qid in (raw_claimed as Array):
 				claimed.append(str(qid))
 		out["quests"] = { "day": int(qd.get("day", 0)), "progress": progress, "claimed": claimed }
+	var raw_zone_settings: Variant = raw_dict.get("zone_settings", {})
+	var zone_settings: Dictionary = {}
+	if typeof(raw_zone_settings) == TYPE_DICTIONARY:
+		for zkey in (raw_zone_settings as Dictionary).keys():
+			var zid := int(str(zkey))
+			if zid < 1 or zid > 3:
+				continue
+			var raw_entry: Variant = (raw_zone_settings as Dictionary)[zkey]
+			if typeof(raw_entry) != TYPE_DICTIONARY:
+				continue
+			var entry: Dictionary = raw_entry
+			var setting := _default_zone_setting()
+			var diff_id := str(entry.get("difficulty", "normal"))
+			var dens_id := str(entry.get("density", "normal"))
+			if not DataLoader.get_difficulty_data(diff_id).is_empty():
+				setting["difficulty"] = diff_id
+			if not DataLoader.get_density_data(dens_id).is_empty():
+				setting["density"] = dens_id
+			zone_settings[str(zid)] = setting
+	out["zone_settings"] = zone_settings
 	return out
 
 

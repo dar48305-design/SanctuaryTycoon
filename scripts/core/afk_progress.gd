@@ -90,8 +90,11 @@ static func simulate(seconds: float, apply: bool = true) -> Dictionary:
 		var zone_data: Dictionary = dl.get_zone_data(zid)
 		if zone_data.is_empty():
 			continue
-		var reward_mult := float(zone_data.get("reward_mult", 1.0))
-		var hp_mult := float(zone_data.get("corruption_hp_mult", 1.0))
+		var mods: Dictionary = gm.get_zone_modifiers(zid)
+		var reward_mult := float(mods.get("reward_mult", 1.0))
+		var hp_mult := float(mods.get("hp_mult", 1.0))
+		var kill_rate_mult := float(mods.get("kill_rate_mult", 1.0))
+		var loot_chance_mult := float(mods.get("loot_chance_mult", 1.0))
 		var eff: Dictionary = gm.get_character_effective_stats(cid, gm.get_priest_buff_multiplier(zid))
 		if eff.is_empty():
 			continue
@@ -120,6 +123,8 @@ static func simulate(seconds: float, apply: bool = true) -> Dictionary:
 		# Extra helpers share one zone: small penalty so stacking is not free.
 		var n_chars := int(zone_counts.get(zid, 1))
 		kills_f *= 1.0 / (1.0 + 0.15 * float(n_chars - 1))
+		# Higher density means more monsters reachable in the same time.
+		kills_f *= kill_rate_mult
 		var kills_done: float = floor(kills_f)
 		if kills_done <= 0.0:
 			continue
@@ -141,7 +146,7 @@ static func simulate(seconds: float, apply: bool = true) -> Dictionary:
 				var item_id := str((drop as Dictionary).get("item_id", ""))
 				if item_id.is_empty():
 					continue
-				var chance := float((drop as Dictionary).get("chance", 0.0))
+				var chance := clampf(float((drop as Dictionary).get("chance", 0.0)) * loot_chance_mult, 0.0, 0.95)
 				var min_q := float((drop as Dictionary).get("min_qty", 1))
 				var max_q := float((drop as Dictionary).get("max_qty", 1))
 				var avg_q := (min_q + max_q) * 0.5
