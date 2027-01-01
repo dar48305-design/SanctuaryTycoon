@@ -29,7 +29,7 @@ func setup(p_zone_id: int, hp_mult: float, reward_mult: float) -> void:
 	corruption_hp = max_corruption_hp
 	reward_gold = int(round(float(cls.get("reward_gold", 15)) * reward_mult))
 	reward_faith = int(round(float(cls.get("reward_faith", 8)) * reward_mult))
-	reward_materials = maxi(1, int(round(0.8 * reward_mult)))
+	reward_materials = maxi(1, int(round(float(cls.get("reward_materials", 1.0)) * reward_mult)))
 	is_purified = false
 	_apply_local_sprite()
 	_update_visuals()
