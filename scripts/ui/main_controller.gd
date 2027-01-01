@@ -37,6 +37,7 @@ var _rate_timer: float = 0.0
 @onready var inventory_popup: Control = $InventoryPopup
 @onready var option_popup: Control = $OptionPopup
 @onready var skill_popup: Control = $SkillPopup
+@onready var collection_popup: Control = $CollectionPopup
 
 @onready var inventory_manager: InventoryManager = $InventoryManager
 @onready var zone_manager: ZoneManager = $ZoneManager
@@ -145,6 +146,8 @@ func _connect_signals() -> void:
 	option_popup.option_selected.connect(_on_option_selected)
 	skill_popup.toast_requested.connect(_show_toast)
 	skill_popup.character_changed.connect(_on_skill_changed)
+	collection_popup.toast_requested.connect(_show_toast)
+	collection_popup.data_changed.connect(_on_collection_changed)
 
 	zone_manager.loot_collected.connect(_on_loot_collected)
 	zone_manager.zone_stats_updated.connect(_on_zone_stats_updated)
@@ -173,6 +176,7 @@ func _open_more_menu() -> void:
 		{ "id": "speed", "text": "Tốc độ: %s" % ("2x" if _fast_mode else "1x") },
 		{ "id": "sound", "text": "Âm thanh: %s" % ("Tắt" if LocalAssetLoader.is_muted else "Bật") },
 		{ "id": "auto", "text": "Tự ra bãi: %s" % ("Bật" if GameManager.auto_dispatch else "Tắt") },
+		{ "id": "collection", "text": "Nhiệm vụ & Thánh tích" },
 		{ "id": "save", "text": "Lưu tiến trình" }
 	]
 	var afk_opts := [
@@ -213,6 +217,8 @@ func _on_more_option(option_id: String) -> void:
 			_toggle_mute()
 		"auto":
 			_toggle_auto_dispatch()
+		"collection":
+			collection_popup.open()
 		"save":
 			_manual_save()
 		"skip_600":
@@ -406,7 +412,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		click_pos = event.position
 	if click_pos == Vector2.INF:
 		return
-	if dispatch_popup.visible or inventory_popup.visible or option_popup.visible or skill_popup.visible:
+	if dispatch_popup.visible or inventory_popup.visible or option_popup.visible or skill_popup.visible or collection_popup.visible:
 		return
 	var area_id := GameManager.current_area
 	var view: Control = church_view if area_id == 0 else _zone_views.get(area_id, null)
@@ -441,6 +447,16 @@ func _on_skill_requested(char_id: String) -> void:
 func _on_skill_changed(char_id: String) -> void:
 	zone_manager.notify_character_stats_updated(char_id)
 	_refresh_header()
+	if dispatch_popup.visible:
+		dispatch_popup.refresh()
+
+
+func _on_collection_changed() -> void:
+	for entry in GameManager.characters:
+		if typeof(entry) == TYPE_DICTIONARY:
+			zone_manager.notify_character_stats_updated(str(entry.get("id", "")))
+	_refresh_header()
+	_refresh_afk_rate()
 	if dispatch_popup.visible:
 		dispatch_popup.refresh()
 
