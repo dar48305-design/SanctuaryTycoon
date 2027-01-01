@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/main_controller.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/church/church_view.tscn" id="2_church"]
@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://scripts/managers/zone_manager.gd" id="7_zone_mgr"]
 [ext_resource type="PackedScene" path="res://scenes/ui/option_popup.tscn" id="8_option"]
 [ext_resource type="PackedScene" path="res://scenes/ui/skill_popup.tscn" id="9_skill"]
+[ext_resource type="PackedScene" path="res://scenes/ui/collection_popup.tscn" id="10_collection"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -202,4 +203,7 @@ layout_mode = 1
 layout_mode = 1
 
 [node name="SkillPopup" parent="." instance=ExtResource("9_skill")]
+layout_mode = 1
+
+[node name="CollectionPopup" parent="." instance=ExtResource("10_collection")]
 layout_mode = 1
