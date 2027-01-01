@@ -1,16 +1,23 @@
 extends Control
 
-## Root scene controller wiring HUD, 4 live area views (Church + Zones 1..3), managers, and popups.
-## All action buttons sit in the bottom dock: [Nhân vật] [Túi đồ] [Thêm ...] + area tabs.
-## Sub-functions (speed, SFX, auto dispatch, save, upgrades, recruit) open as submenus.
+## Root scene controller wiring HUD, 4 live area views (Church + Zones 1..3), managers, popups.
+## Bottom dock: [Nhân vật] [Túi đồ] [Thêm ...] + area tabs. All menus/popups use TabStrip.
+## Also handles AFK status strip, time skip, offline summary and NPC focus.
 
 var _toast_timer: float = 0.0
 var _fast_mode: bool = false
-var _auto_dispatch: bool = false
 var _auto_dispatch_timer: float = 0.0
 var _option_callback: Callable = Callable()
+var _focused_char_id: String = ""
+var _afk_seconds: float = 0.0
+var _afk_rate_text: String = "+0V/giờ"
+var _strip_timer: float = 0.0
+var _rate_timer: float = 0.0
 
 @onready var resource_label: Label = $SafeLayout/HeaderBar/HeaderMargin/HeaderContent/ResourceLabel
+@onready var afk_label: Label = $SafeLayout/StatusStrip/AfkLabel
+@onready var focus_label: Label = $SafeLayout/StatusStrip/FocusLabel
+@onready var btn_unfocus: Button = $SafeLayout/StatusStrip/BtnUnfocus
 @onready var btn_characters: Button = $SafeLayout/ActionBar/BtnCharacters
 @onready var btn_inventory: Button = $SafeLayout/ActionBar/BtnInventory
 @onready var btn_more: Button = $SafeLayout/ActionBar/BtnMore
@@ -29,6 +36,7 @@ var _option_callback: Callable = Callable()
 @onready var dispatch_popup: Control = $DispatchPopup
 @onready var inventory_popup: Control = $InventoryPopup
 @onready var option_popup: Control = $OptionPopup
+@onready var skill_popup: Control = $SkillPopup
 
 @onready var inventory_manager: InventoryManager = $InventoryManager
 @onready var zone_manager: ZoneManager = $ZoneManager
@@ -80,8 +88,19 @@ func _ready() -> void:
 	_connect_signals()
 	_refresh_header()
 	_refresh_nav_counts()
+	_refresh_afk_rate()
 	_show_area(GameManager.current_area)
-	_show_toast("Sẵn sàng! Bấm 'Nhân vật' ở thanh dưới để cử Nữ tu ra bãi.")
+	_refresh_status_strip()
+
+	if not GameManager.last_offline_result.is_empty():
+		_afk_seconds = float(GameManager.last_offline_result.get("seconds", 0.0))
+		var offline_text := AfkProgress.format_summary(GameManager.last_offline_result)
+		if not offline_text.is_empty():
+			_show_toast(offline_text)
+		else:
+			_show_toast("Sẵn sàng! Bấm 'Nhân vật' ở thanh dưới để cử Nữ tu ra bãi.")
+	else:
+		_show_toast("Sẵn sàng! Bấm 'Nhân vật' ở thanh dưới để cử Nữ tu ra bãi.")
 
 
 func _exit_tree() -> void:
@@ -94,6 +113,16 @@ func _process(delta: float) -> void:
 		if _toast_timer <= 0.0 and toast_label != null:
 			toast_label.modulate.a = 0.45
 	_tick_auto_dispatch(delta)
+	_afk_seconds += delta
+	_strip_timer += delta
+	if _strip_timer >= 0.5:
+		_strip_timer = 0.0
+		_rate_timer += 0.5
+		if _rate_timer >= 4.0:
+			_rate_timer = 0.0
+			_refresh_afk_rate()
+		_refresh_status_strip()
+		_follow_focused()
 
 
 func _connect_signals() -> void:
@@ -105,12 +134,17 @@ func _connect_signals() -> void:
 	btn_characters.pressed.connect(_on_characters_pressed)
 	btn_inventory.pressed.connect(func() -> void: inventory_popup.open())
 	btn_more.pressed.connect(_open_more_menu)
+	btn_unfocus.pressed.connect(_clear_focus)
 
 	church_view.toast_requested.connect(_show_toast)
 	church_view.menu_requested.connect(_on_church_menu)
 	dispatch_popup.toast_requested.connect(_show_toast)
+	dispatch_popup.focus_requested.connect(focus_character)
+	dispatch_popup.skill_requested.connect(_on_skill_requested)
 	inventory_popup.toast_requested.connect(_show_toast)
 	option_popup.option_selected.connect(_on_option_selected)
+	skill_popup.toast_requested.connect(_show_toast)
+	skill_popup.character_changed.connect(_on_skill_changed)
 
 	zone_manager.loot_collected.connect(_on_loot_collected)
 	zone_manager.zone_stats_updated.connect(_on_zone_stats_updated)
@@ -126,6 +160,7 @@ func _connect_signals() -> void:
 		_refresh_zone_headers()
 		_refresh_nav_counts()
 	)
+	GameManager.character_progressed.connect(_on_character_progressed)
 
 
 func _on_characters_pressed() -> void:
@@ -134,25 +169,33 @@ func _on_characters_pressed() -> void:
 
 
 func _open_more_menu() -> void:
-	var options := [
-		{ "id": "speed", "text": "Tốc độ game: %s" % ("2x" if _fast_mode else "1x") },
-		{ "id": "sound", "text": "Âm thanh SFX: %s" % ("Tắt" if LocalAssetLoader.is_muted else "Bật") },
-		{ "id": "auto", "text": "Tự động ra bãi: %s" % ("Bật" if _auto_dispatch else "Tắt") },
+	var settings_opts := [
+		{ "id": "speed", "text": "Tốc độ: %s" % ("2x" if _fast_mode else "1x") },
+		{ "id": "sound", "text": "Âm thanh: %s" % ("Tắt" if LocalAssetLoader.is_muted else "Bật") },
+		{ "id": "auto", "text": "Tự ra bãi: %s" % ("Bật" if GameManager.auto_dispatch else "Tắt") },
 		{ "id": "save", "text": "Lưu tiến trình" }
 	]
-	_open_options("Thêm", options, _on_more_option)
+	var afk_opts := [
+		{ "id": "skip_600", "text": "Tua +10 phút" },
+		{ "id": "skip_3600", "text": "Tua +1 giờ" },
+		{ "id": "skip_14400", "text": "Tua +4 giờ" },
+		{ "id": "skip_28800", "text": "Tua +8 giờ" }
+	]
+	var tabs := [
+		{ "id": "settings", "label": "Cài đặt", "options": settings_opts },
+		{ "id": "afk", "label": "AFK", "options": afk_opts }
+	]
+	_open_options_tabs("Thêm", tabs, 2, _on_more_option)
 
 
 func _on_church_menu(menu_type: String) -> void:
-	if menu_type == "upgrade":
-		_open_options("Nâng cấp công trình", church_view.build_upgrade_options(), church_view.try_upgrade)
-	elif menu_type == "recruit":
-		_open_options("Tuyển nhân vật", church_view.build_recruit_options(), church_view.try_recruit)
+	if menu_type == "recruit":
+		_open_options_tabs("Tuyển nhân vật", church_view.build_recruit_tabs(), 1, church_view.try_recruit)
 
 
-func _open_options(title: String, options: Array, on_select: Callable) -> void:
+func _open_options_tabs(title: String, tabs: Array, columns: int, on_select: Callable) -> void:
 	_option_callback = on_select
-	option_popup.open(title, options)
+	option_popup.open_tabs(title, tabs, columns)
 
 
 func _on_option_selected(option_id: String) -> void:
@@ -172,12 +215,21 @@ func _on_more_option(option_id: String) -> void:
 			_toggle_auto_dispatch()
 		"save":
 			_manual_save()
+		"skip_600":
+			_time_skip(600.0)
+		"skip_3600":
+			_time_skip(3600.0)
+		"skip_14400":
+			_time_skip(14400.0)
+		"skip_28800":
+			_time_skip(28800.0)
 
 
 func _toggle_speed() -> void:
 	_fast_mode = not _fast_mode
 	Engine.time_scale = 2.0 if _fast_mode else 1.0
 	_show_toast("Tốc độ game: %s" % ("2x" if _fast_mode else "1x"))
+	_refresh_status_strip()
 
 
 func _toggle_mute() -> void:
@@ -186,9 +238,12 @@ func _toggle_mute() -> void:
 
 
 func _toggle_auto_dispatch() -> void:
-	_auto_dispatch = not _auto_dispatch
+	GameManager.auto_dispatch = not GameManager.auto_dispatch
+	GameManager.mark_dirty()
 	_auto_dispatch_timer = 0.0
-	_show_toast("Tự động ra bãi: %s" % ("Bật" if _auto_dispatch else "Tắt"))
+	_show_toast("Tự động ra bãi: %s" % ("Bật" if GameManager.auto_dispatch else "Tắt"))
+	_refresh_afk_rate()
+	_refresh_status_strip()
 
 
 func _manual_save() -> void:
@@ -198,8 +253,19 @@ func _manual_save() -> void:
 		_show_toast("Lưu thất bại — kiểm tra bộ nhớ!")
 
 
+func _time_skip(seconds: float) -> void:
+	var result: Dictionary = GameManager.skip_time(seconds)
+	_afk_seconds += seconds
+	_refresh_afk_rate()
+	_refresh_status_strip()
+	var text := AfkProgress.format_summary(result)
+	if text.is_empty():
+		text = "Không có ai đang farm để tua thời gian."
+	_show_toast(text)
+
+
 func _tick_auto_dispatch(delta: float) -> void:
-	if not _auto_dispatch:
+	if not GameManager.auto_dispatch:
 		return
 	_auto_dispatch_timer -= delta
 	if _auto_dispatch_timer > 0.0:
@@ -225,7 +291,7 @@ func _tick_auto_dispatch(delta: float) -> void:
 		var state_name: String = node.get_state_name()
 		if state_name != "IDLE" and state_name != "REST":
 			continue
-		if node.get_stamina_ratio() < 0.75:
+		if node.get_stamina_ratio() < 0.75 or node.is_hp_low():
 			continue
 		var best_zone := -1
 		var best_count := 999999
@@ -236,6 +302,156 @@ func _tick_auto_dispatch(delta: float) -> void:
 				best_zone = int(zid)
 		if best_zone > 0:
 			zone_manager.assign_character_zone(char_id, best_zone)
+
+
+# --- AFK status strip ----------------------------------------------------------
+
+func _refresh_afk_rate() -> void:
+	var estimate := AfkProgress.simulate(3600.0, false)
+	if int(estimate.get("characters", 0)) <= 0:
+		_afk_rate_text = "chưa có ai ra bãi"
+		return
+	_afk_rate_text = "+%dV +%dTN/giờ" % [int(estimate.get("gold", 0)), int(estimate.get("faith", 0))]
+
+
+func _refresh_status_strip() -> void:
+	if afk_label != null:
+		var t := int(maxf(0.0, _afk_seconds))
+		var speed_text := "2x" if _fast_mode else "1x"
+		var auto_text := " • Tự động" if GameManager.auto_dispatch else ""
+		afk_label.text = "AFK %02d:%02d:%02d • %s • Tốc độ %s%s" % [
+			int(t / 3600), int((t % 3600) / 60), t % 60, _afk_rate_text, speed_text, auto_text
+		]
+	_refresh_focus_strip()
+
+
+func _refresh_focus_strip() -> void:
+	if focus_label == null:
+		return
+	if _focused_char_id.is_empty():
+		focus_label.text = ""
+		btn_unfocus.visible = false
+		return
+	var entry := GameManager.get_character(_focused_char_id)
+	if entry.is_empty():
+		_focused_char_id = ""
+		focus_label.text = ""
+		btn_unfocus.visible = false
+		return
+	var cls_name := str(DataLoader.get_class_data(str(entry.get("class", "nun"))).get("name", ""))
+	focus_label.text = "Focus: %s Lv.%d" % [cls_name, maxi(1, int(entry.get("level", 1)))]
+	btn_unfocus.visible = true
+
+
+# --- NPC focus -----------------------------------------------------------------
+
+func focus_character(char_id: String) -> void:
+	var entry := GameManager.get_character(char_id)
+	if entry.is_empty():
+		return
+	var node := zone_manager.get_character_node(char_id)
+	var area := node.active_area if node != null else int(entry.get("current_zone", 0))
+	if area > 0 and not GameManager.is_zone_unlocked(area):
+		area = 0
+	if GameManager.current_area != area:
+		GameManager.set_current_area(area)
+		_show_area(area)
+	_set_focus(char_id)
+	var cls_name := str(DataLoader.get_class_data(str(entry.get("class", "nun"))).get("name", ""))
+	_show_toast("Đang theo dõi %s (%s)" % [cls_name, char_id])
+	_refresh_status_strip()
+
+
+func _set_focus(char_id: String) -> void:
+	if not _focused_char_id.is_empty() and _focused_char_id != char_id:
+		var old_node := zone_manager.get_character_node(_focused_char_id)
+		if old_node != null:
+			old_node.set_focused(false)
+	_focused_char_id = char_id
+	var node := zone_manager.get_character_node(char_id)
+	if node != null:
+		node.set_focused(true)
+	_refresh_focus_strip()
+
+
+func _clear_focus() -> void:
+	if not _focused_char_id.is_empty():
+		var old_node := zone_manager.get_character_node(_focused_char_id)
+		if old_node != null:
+			old_node.set_focused(false)
+	_focused_char_id = ""
+	_refresh_focus_strip()
+	_show_toast("Đã bỏ theo dõi")
+
+
+func _follow_focused() -> void:
+	if _focused_char_id.is_empty():
+		return
+	var node := zone_manager.get_character_node(_focused_char_id)
+	if node == null:
+		return
+	if node.active_area != GameManager.current_area:
+		var area := node.active_area
+		if area > 0 and not GameManager.is_zone_unlocked(area):
+			return
+		GameManager.set_current_area(area)
+		_show_area(area)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var click_pos := Vector2.INF
+	if event is InputEventScreenTouch and event.pressed:
+		click_pos = event.position
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		click_pos = event.position
+	if click_pos == Vector2.INF:
+		return
+	if dispatch_popup.visible or inventory_popup.visible or option_popup.visible or skill_popup.visible:
+		return
+	var area_id := GameManager.current_area
+	var view: Control = church_view if area_id == 0 else _zone_views.get(area_id, null)
+	if view == null or not view.has_method("get_arena_rect"):
+		return
+	var rect: Rect2 = view.get_arena_rect()
+	if not rect.has_point(click_pos):
+		return
+	var local_pos := click_pos - rect.position
+	var best_id := ""
+	var best_dist := 64.0
+	for entry in GameManager.characters:
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		var cid := str(entry.get("id", ""))
+		var node := zone_manager.get_character_node(cid)
+		if node == null or node.active_area != area_id:
+			continue
+		var d := node.position.distance_to(local_pos)
+		if d < best_dist:
+			best_dist = d
+			best_id = cid
+	if not best_id.is_empty():
+		focus_character(best_id)
+		get_viewport().set_input_as_handled()
+
+
+func _on_skill_requested(char_id: String) -> void:
+	skill_popup.open(char_id)
+
+
+func _on_skill_changed(char_id: String) -> void:
+	zone_manager.notify_character_stats_updated(char_id)
+	_refresh_header()
+	if dispatch_popup.visible:
+		dispatch_popup.refresh()
+
+
+func _on_character_progressed(char_id: String, level: int, star: int, star_up: bool) -> void:
+	var entry := GameManager.get_character(char_id)
+	var cls_name := str(DataLoader.get_class_data(str(entry.get("class", "nun"))).get("name", ""))
+	if star_up:
+		_show_toast("%s (%s) thăng %d sao!" % [cls_name, char_id, star])
+	else:
+		_show_toast("%s (%s) lên Lv.%d!" % [cls_name, char_id, level])
 
 
 func _switch_area(area_id: int) -> void:
@@ -323,4 +539,4 @@ func _show_toast(message: String) -> void:
 		return
 	toast_label.text = message
 	toast_label.modulate.a = 1.0
-	_toast_timer = 3.2
+	_toast_timer = 4.0
