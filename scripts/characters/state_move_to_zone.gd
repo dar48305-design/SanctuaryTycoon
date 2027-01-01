@@ -50,7 +50,7 @@ func update(delta: float) -> void:
 
 	var dist := character.position.distance_to(character.target_believer.position)
 	if dist <= character.get_purify_range():
-		request_transition("PURIFY")
+		request_transition("CHASE_ATTACK")
 		return
 
 	character.move_toward_point(character.target_believer.position, delta)

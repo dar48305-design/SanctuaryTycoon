@@ -1,7 +1,7 @@
 class_name StateMachine
 extends Node
 
-## Finite State Machine coordinating IDLE -> MOVE_TO_ZONE -> PURIFY -> COLLECT_LOOT -> RETURN_TO_CHURCH -> REST.
+## Finite State Machine coordinating IDLE -> MOVE_TO_ZONE -> CHASE_ATTACK -> COLLECT_LOOT -> RETURN_TO_CHURCH -> REST.
 
 signal state_changed(from_state: String, to_state: String)
 

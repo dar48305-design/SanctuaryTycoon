@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/main_controller.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/church/church_view.tscn" id="2_church"]
@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/inventory_popup.tscn" id="5_inv"]
 [ext_resource type="Script" path="res://scripts/managers/inventory_manager.gd" id="6_inv_mgr"]
 [ext_resource type="Script" path="res://scripts/managers/zone_manager.gd" id="7_zone_mgr"]
+[ext_resource type="PackedScene" path="res://scenes/ui/option_popup.tscn" id="8_option"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -43,7 +44,7 @@ offset_right = -36.0
 offset_bottom = -48.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 14
 
 [node name="HeaderBar" type="ColorRect" parent="SafeLayout"]
 custom_minimum_size = Vector2(0, 124)
@@ -80,41 +81,6 @@ theme_override_font_sizes/font_size = 24
 text = "Vàng: 100  |  Tín ngưỡng: 0  |  Nguyên liệu: 0  |  Nhà thờ Lv.1"
 horizontal_alignment = 1
 
-[node name="QuickActionBar" type="HBoxContainer" parent="SafeLayout"]
-custom_minimum_size = Vector2(0, 74)
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="BtnDispatch" type="Button" parent="SafeLayout/QuickActionBar"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 25
-text = "Điều phối"
-
-[node name="BtnInventory" type="Button" parent="SafeLayout/QuickActionBar"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 25
-text = "Túi đồ"
-
-[node name="BtnSpeed" type="Button" parent="SafeLayout/QuickActionBar"]
-custom_minimum_size = Vector2(110, 0)
-layout_mode = 2
-theme_override_font_sizes/font_size = 24
-text = "1x"
-
-[node name="BtnMute" type="Button" parent="SafeLayout/QuickActionBar"]
-custom_minimum_size = Vector2(126, 0)
-layout_mode = 2
-theme_override_font_sizes/font_size = 22
-text = "SFX"
-
-[node name="BtnSave" type="Button" parent="SafeLayout/QuickActionBar"]
-custom_minimum_size = Vector2(142, 0)
-layout_mode = 2
-theme_override_font_sizes/font_size = 24
-text = "Lưu"
-
 [node name="ContentStack" type="Control" parent="SafeLayout"]
 layout_mode = 2
 size_flags_vertical = 3
@@ -138,7 +104,7 @@ layout_mode = 1
 zone_id = 3
 
 [node name="ToastLabel" type="Label" parent="SafeLayout"]
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.86, 0.92, 0.98, 1)
 theme_override_font_sizes/font_size = 22
@@ -146,8 +112,31 @@ text = "Sẵn sàng!"
 horizontal_alignment = 1
 vertical_alignment = 1
 
+[node name="ActionBar" type="HBoxContainer" parent="SafeLayout"]
+custom_minimum_size = Vector2(0, 88)
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BtnCharacters" type="Button" parent="SafeLayout/ActionBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 26
+text = "Nhân vật"
+
+[node name="BtnInventory" type="Button" parent="SafeLayout/ActionBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 26
+text = "Túi đồ"
+
+[node name="BtnMore" type="Button" parent="SafeLayout/ActionBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 26
+text = "Thêm ..."
+
 [node name="BottomNavBar" type="HBoxContainer" parent="SafeLayout"]
-custom_minimum_size = Vector2(0, 114)
+custom_minimum_size = Vector2(0, 108)
 layout_mode = 2
 theme_override_constants/separation = 14
 
@@ -179,4 +168,7 @@ text = "Bãi 3"
 layout_mode = 1
 
 [node name="InventoryPopup" parent="." instance=ExtResource("5_inv")]
+layout_mode = 1
+
+[node name="OptionPopup" parent="." instance=ExtResource("8_option")]
 layout_mode = 1

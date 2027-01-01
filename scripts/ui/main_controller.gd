@@ -1,16 +1,19 @@
 extends Control
 
 ## Root scene controller wiring HUD, 4 live area views (Church + Zones 1..3), managers, and popups.
+## All action buttons sit in the bottom dock: [Nhân vật] [Túi đồ] [Thêm ...] + area tabs.
+## Sub-functions (speed, SFX, auto dispatch, save, upgrades, recruit) open as submenus.
 
 var _toast_timer: float = 0.0
 var _fast_mode: bool = false
+var _auto_dispatch: bool = false
+var _auto_dispatch_timer: float = 0.0
+var _option_callback: Callable = Callable()
 
 @onready var resource_label: Label = $SafeLayout/HeaderBar/HeaderMargin/HeaderContent/ResourceLabel
-@onready var btn_dispatch: Button = $SafeLayout/QuickActionBar/BtnDispatch
-@onready var btn_inventory: Button = $SafeLayout/QuickActionBar/BtnInventory
-@onready var btn_speed: Button = $SafeLayout/QuickActionBar/BtnSpeed
-@onready var btn_mute: Button = $SafeLayout/QuickActionBar/BtnMute
-@onready var btn_save: Button = $SafeLayout/QuickActionBar/BtnSave
+@onready var btn_characters: Button = $SafeLayout/ActionBar/BtnCharacters
+@onready var btn_inventory: Button = $SafeLayout/ActionBar/BtnInventory
+@onready var btn_more: Button = $SafeLayout/ActionBar/BtnMore
 @onready var toast_label: Label = $SafeLayout/ToastLabel
 
 @onready var church_view: VBoxContainer = $SafeLayout/ContentStack/ChurchView
@@ -25,6 +28,7 @@ var _fast_mode: bool = false
 
 @onready var dispatch_popup: Control = $DispatchPopup
 @onready var inventory_popup: Control = $InventoryPopup
+@onready var option_popup: Control = $OptionPopup
 
 @onready var inventory_manager: InventoryManager = $InventoryManager
 @onready var zone_manager: ZoneManager = $ZoneManager
@@ -76,9 +80,8 @@ func _ready() -> void:
 	_connect_signals()
 	_refresh_header()
 	_refresh_nav_counts()
-	_update_mute_button()
 	_show_area(GameManager.current_area)
-	_show_toast("Sẵn sàng! Bấm 'Điều phối' để cử Nữ tu ra bãi.")
+	_show_toast("Sẵn sàng! Bấm 'Nhân vật' ở thanh dưới để cử Nữ tu ra bãi.")
 
 
 func _exit_tree() -> void:
@@ -90,6 +93,7 @@ func _process(delta: float) -> void:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0 and toast_label != null:
 			toast_label.modulate.a = 0.45
+	_tick_auto_dispatch(delta)
 
 
 func _connect_signals() -> void:
@@ -98,19 +102,15 @@ func _connect_signals() -> void:
 	btn_zone2.pressed.connect(func() -> void: _switch_area(2))
 	btn_zone3.pressed.connect(func() -> void: _switch_area(3))
 
-	btn_dispatch.pressed.connect(func() -> void: dispatch_popup.open(-1))
+	btn_characters.pressed.connect(_on_characters_pressed)
 	btn_inventory.pressed.connect(func() -> void: inventory_popup.open())
-	btn_speed.pressed.connect(_on_speed_pressed)
-	btn_mute.pressed.connect(_on_mute_pressed)
-	btn_save.pressed.connect(_on_save_pressed)
+	btn_more.pressed.connect(_open_more_menu)
 
 	church_view.toast_requested.connect(_show_toast)
+	church_view.menu_requested.connect(_on_church_menu)
 	dispatch_popup.toast_requested.connect(_show_toast)
 	inventory_popup.toast_requested.connect(_show_toast)
-
-	zone_view_1.dispatch_requested.connect(func(zid: int) -> void: dispatch_popup.open(zid))
-	zone_view_2.dispatch_requested.connect(func(zid: int) -> void: dispatch_popup.open(zid))
-	zone_view_3.dispatch_requested.connect(func(zid: int) -> void: dispatch_popup.open(zid))
+	option_popup.option_selected.connect(_on_option_selected)
 
 	zone_manager.loot_collected.connect(_on_loot_collected)
 	zone_manager.zone_stats_updated.connect(_on_zone_stats_updated)
@@ -122,12 +122,120 @@ func _connect_signals() -> void:
 		_show_area(GameManager.current_area)
 	)
 	GameManager.area_changed.connect(_show_area)
-	GameManager.game_saved.connect(func() -> void: _update_save_button_label())
 	GameManager.characters_changed.connect(func(_ch: Array) -> void:
 		_refresh_zone_headers()
 		_refresh_nav_counts()
 	)
-	LocalAssetLoader.mute_changed.connect(func(_m: bool) -> void: _update_mute_button())
+
+
+func _on_characters_pressed() -> void:
+	var suggested := GameManager.current_area if GameManager.current_area > 0 else -1
+	dispatch_popup.open(suggested)
+
+
+func _open_more_menu() -> void:
+	var options := [
+		{ "id": "speed", "text": "Tốc độ game: %s" % ("2x" if _fast_mode else "1x") },
+		{ "id": "sound", "text": "Âm thanh SFX: %s" % ("Tắt" if LocalAssetLoader.is_muted else "Bật") },
+		{ "id": "auto", "text": "Tự động ra bãi: %s" % ("Bật" if _auto_dispatch else "Tắt") },
+		{ "id": "save", "text": "Lưu tiến trình" }
+	]
+	_open_options("Thêm", options, _on_more_option)
+
+
+func _on_church_menu(menu_type: String) -> void:
+	if menu_type == "upgrade":
+		_open_options("Nâng cấp công trình", church_view.build_upgrade_options(), church_view.try_upgrade)
+	elif menu_type == "recruit":
+		_open_options("Tuyển nhân vật", church_view.build_recruit_options(), church_view.try_recruit)
+
+
+func _open_options(title: String, options: Array, on_select: Callable) -> void:
+	_option_callback = on_select
+	option_popup.open(title, options)
+
+
+func _on_option_selected(option_id: String) -> void:
+	if not _option_callback.is_valid():
+		return
+	_option_callback.call(option_id)
+	_option_callback = Callable()
+
+
+func _on_more_option(option_id: String) -> void:
+	match option_id:
+		"speed":
+			_toggle_speed()
+		"sound":
+			_toggle_mute()
+		"auto":
+			_toggle_auto_dispatch()
+		"save":
+			_manual_save()
+
+
+func _toggle_speed() -> void:
+	_fast_mode = not _fast_mode
+	Engine.time_scale = 2.0 if _fast_mode else 1.0
+	_show_toast("Tốc độ game: %s" % ("2x" if _fast_mode else "1x"))
+
+
+func _toggle_mute() -> void:
+	var muted := LocalAssetLoader.toggle_muted()
+	_show_toast("Âm thanh SFX: %s" % ("Tắt" if muted else "Bật"))
+
+
+func _toggle_auto_dispatch() -> void:
+	_auto_dispatch = not _auto_dispatch
+	_auto_dispatch_timer = 0.0
+	_show_toast("Tự động ra bãi: %s" % ("Bật" if _auto_dispatch else "Tắt"))
+
+
+func _manual_save() -> void:
+	if GameManager.save_game():
+		_show_toast("Đã lưu tiến trình vào máy!")
+	else:
+		_show_toast("Lưu thất bại — kiểm tra bộ nhớ!")
+
+
+func _tick_auto_dispatch(delta: float) -> void:
+	if not _auto_dispatch:
+		return
+	_auto_dispatch_timer -= delta
+	if _auto_dispatch_timer > 0.0:
+		return
+	_auto_dispatch_timer = 1.2
+
+	var unlocked: Array = []
+	for zid in [1, 2, 3]:
+		if GameManager.is_zone_unlocked(zid):
+			unlocked.append(zid)
+	if unlocked.is_empty():
+		return
+
+	for entry in GameManager.characters:
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		if int(entry.get("current_zone", 0)) != 0:
+			continue
+		var char_id := str(entry.get("id", ""))
+		var node := zone_manager.get_character_node(char_id)
+		if node == null:
+			continue
+		var state_name: String = node.get_state_name()
+		if state_name != "IDLE" and state_name != "REST":
+			continue
+		if node.get_stamina_ratio() < 0.75:
+			continue
+		var best_zone := -1
+		var best_count := 999999
+		for zid in unlocked:
+			var cnt := int(zone_manager.get_zone_stats(int(zid)).get("characters", 0))
+			if cnt < best_count:
+				best_count = cnt
+				best_zone = int(zid)
+		if best_zone > 0:
+			zone_manager.assign_character_zone(char_id, best_zone)
 
 
 func _switch_area(area_id: int) -> void:
@@ -208,42 +316,6 @@ func _on_loot_collected(zone_id: int, summary: String) -> void:
 		z_view.show_loot_summary(summary)
 	if GameManager.current_area == zone_id:
 		_show_toast("Bãi %d: %s" % [zone_id, summary])
-
-
-func _on_speed_pressed() -> void:
-	_fast_mode = not _fast_mode
-	Engine.time_scale = 2.0 if _fast_mode else 1.0
-	if btn_speed != null:
-		btn_speed.text = "2x" if _fast_mode else "1x"
-	_show_toast("Tốc độ game: %s" % ("2x" if _fast_mode else "1x"))
-
-
-func _on_mute_pressed() -> void:
-	var muted := LocalAssetLoader.toggle_muted()
-	_show_toast("Âm thanh SFX: %s" % ("Tắt" if muted else "Bật"))
-
-
-func _update_mute_button() -> void:
-	if btn_mute != null:
-		btn_mute.text = "Tắt SFX" if LocalAssetLoader.is_muted else "SFX"
-
-
-func _on_save_pressed() -> void:
-	if GameManager.save_game():
-		_show_toast("Đã lưu tiến trình vào máy!")
-	else:
-		_show_toast("Lưu thất bại — kiểm tra bộ nhớ!")
-
-
-func _update_save_button_label() -> void:
-	if btn_save != null:
-		btn_save.text = "Đã lưu!"
-		var tw := create_tween()
-		tw.tween_interval(1.2)
-		tw.tween_callback(func() -> void:
-			if btn_save != null:
-				btn_save.text = "Lưu"
-		)
 
 
 func _show_toast(message: String) -> void:

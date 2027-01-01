@@ -1,26 +1,26 @@
 extends VBoxContainer
 
-## Church view: resting sanctuary floor, building upgrades, and character recruitment.
+## Church view: resting sanctuary floor, building upgrades (submenu), and character recruitment (submenu).
 
 signal toast_requested(message: String)
+signal menu_requested(menu_type: String)
+
+const BUILDINGS := [
+	{ "id": "main", "name": "Chính điện" },
+	{ "id": "infirmary", "name": "Bệnh xá" },
+	{ "id": "altar", "name": "Bàn thờ" }
+]
+const RECRUIT_CLASSES := ["nun", "priest", "saint"]
 
 @onready var status_label: Label = $InfoPanel/InfoMargin/StatusLabel
 @onready var actor_layer: Node2D = $ArenaBox/ActorLayer
-@onready var btn_up_main: Button = $UpgradeRow/BtnUpgradeMain
-@onready var btn_up_infirmary: Button = $UpgradeRow/BtnUpgradeInfirmary
-@onready var btn_up_altar: Button = $UpgradeRow/BtnUpgradeAltar
-@onready var btn_rec_nun: Button = $RecruitRow/BtnRecruitNun
-@onready var btn_rec_priest: Button = $RecruitRow/BtnRecruitPriest
-@onready var btn_rec_saint: Button = $RecruitRow/BtnRecruitSaint
+@onready var btn_menu_upgrade: Button = $MenuRow/BtnMenuUpgrade
+@onready var btn_menu_recruit: Button = $MenuRow/BtnMenuRecruit
 
 
 func _ready() -> void:
-	btn_up_main.pressed.connect(func() -> void: _try_upgrade("main", "Chính điện"))
-	btn_up_infirmary.pressed.connect(func() -> void: _try_upgrade("infirmary", "Bệnh xá"))
-	btn_up_altar.pressed.connect(func() -> void: _try_upgrade("altar", "Bàn thờ"))
-	btn_rec_nun.pressed.connect(func() -> void: _try_recruit("nun"))
-	btn_rec_priest.pressed.connect(func() -> void: _try_recruit("priest"))
-	btn_rec_saint.pressed.connect(func() -> void: _try_recruit("saint"))
+	btn_menu_upgrade.pressed.connect(func() -> void: menu_requested.emit("upgrade"))
+	btn_menu_recruit.pressed.connect(func() -> void: menu_requested.emit("recruit"))
 
 	GameManager.resources_changed.connect(func(_r: Dictionary) -> void: refresh())
 	GameManager.church_level_changed.connect(func(_c: Dictionary) -> void: refresh())
@@ -55,33 +55,44 @@ func refresh() -> void:
 		priest_bonus_pct
 	]
 
-	_update_upgrade_btn(btn_up_main, "main", "Chính điện")
-	_update_upgrade_btn(btn_up_infirmary, "infirmary", "Bệnh xá")
-	_update_upgrade_btn(btn_up_altar, "altar", "Bàn thờ")
-	_update_recruit_btn(btn_rec_nun, "nun")
-	_update_recruit_btn(btn_rec_priest, "priest")
-	_update_recruit_btn(btn_rec_saint, "saint")
+
+func build_upgrade_options() -> Array:
+	var options: Array = []
+	for info in BUILDINGS:
+		var building := str(info["id"])
+		var display_name := str(info["name"])
+		var lv := GameManager.get_church_level(building)
+		var gold_cost := GameManager.get_upgrade_cost(building)
+		var mat_cost := GameManager.get_upgrade_material_cost(building)
+		var mat_text := " + %dNL" % mat_cost if mat_cost > 0 else ""
+		var can_upgrade := GameManager.get_resource("gold") >= gold_cost and GameManager.get_resource("materials") >= mat_cost
+		options.append({
+			"id": building,
+			"text": "%s Lv.%d  ->  Lv.%d\n%dV%s" % [display_name, lv, lv + 1, gold_cost, mat_text],
+			"disabled": not can_upgrade,
+			"font_size": 24
+		})
+	return options
 
 
-func _update_upgrade_btn(btn: Button, building: String, display_name: String) -> void:
-	var lv := GameManager.get_church_level(building)
-	var gold_cost := GameManager.get_upgrade_cost(building)
-	var mat_cost := GameManager.get_upgrade_material_cost(building)
-	var mat_text := " + %dNL" % mat_cost if mat_cost > 0 else ""
-	btn.text = "%s Lv.%d\n%dV%s" % [display_name, lv, gold_cost, mat_text]
-	btn.disabled = GameManager.get_resource("gold") < gold_cost or GameManager.get_resource("materials") < mat_cost
-
-
-func _update_recruit_btn(btn: Button, class_id: String) -> void:
-	var cls := DataLoader.get_class_data(class_id)
-	var display_name := str(cls.get("name", class_id.capitalize()))
-	var cost := int(cls.get("recruit_cost", 100))
+func build_recruit_options() -> Array:
+	var options: Array = []
 	var full := GameManager.characters.size() >= GameManager.get_max_roster_size()
-	btn.text = "+ %s\n%dV" % [display_name, cost]
-	btn.disabled = full or GameManager.get_resource("gold") < cost
+	for class_id in RECRUIT_CLASSES:
+		var cls := DataLoader.get_class_data(class_id)
+		var display_name := str(cls.get("name", class_id.capitalize()))
+		var cost := int(cls.get("recruit_cost", 100))
+		options.append({
+			"id": class_id,
+			"text": "Tuyển %s  —  %dV\n%s" % [display_name, cost, str(cls.get("description", ""))],
+			"disabled": full or GameManager.get_resource("gold") < cost,
+			"font_size": 22
+		})
+	return options
 
 
-func _try_upgrade(building: String, display_name: String) -> void:
+func try_upgrade(building: String) -> void:
+	var display_name := _building_name(building)
 	var unlocked_before: Array = GameManager.unlocked_zones.duplicate()
 	if GameManager.upgrade_church(building):
 		var message := "Đã nâng cấp %s lên Lv.%d" % [display_name, GameManager.get_church_level(building)]
@@ -91,12 +102,21 @@ func _try_upgrade(building: String, display_name: String) -> void:
 		toast_requested.emit(message)
 	else:
 		toast_requested.emit("Không đủ tài nguyên nâng cấp %s" % display_name)
+	refresh()
 
 
-func _try_recruit(class_id: String) -> void:
+func try_recruit(class_id: String) -> void:
 	var entry := GameManager.recruit_character(class_id)
 	if not entry.is_empty():
 		var cls := DataLoader.get_class_data(class_id)
 		toast_requested.emit("Đã tuyển %s (%s)" % [str(cls.get("name", class_id)), str(entry.get("id", ""))])
 	else:
 		toast_requested.emit("Chưa thể tuyển (đủ nhân sự hoặc thiếu vàng)")
+	refresh()
+
+
+func _building_name(building: String) -> String:
+	for info in BUILDINGS:
+		if str(info["id"]) == building:
+			return str(info["name"])
+	return building

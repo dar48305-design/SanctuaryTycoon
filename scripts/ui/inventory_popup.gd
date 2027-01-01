@@ -1,6 +1,7 @@
 extends Control
 
 ## Mobile inventory popup to inspect, sell, equip, or consume items on a selected character.
+## Each item card also shows which characters currently equip that item.
 
 signal toast_requested(message: String)
 
@@ -101,12 +102,13 @@ func _refresh_equipped() -> void:
 		return
 
 	var char_entry := GameManager.get_character(_selected_char_id)
+	var cls_name := _get_char_display_name(char_entry)
 	var equipped: Array = []
 	var raw_eq: Variant = char_entry.get("equipped_items", [])
 	if typeof(raw_eq) == TYPE_ARRAY:
 		equipped = raw_eq
 
-	equipped_title.text = "Đang trang bị (%d/%d):" % [equipped.size(), GameManager.MAX_EQUIP_SLOTS]
+	equipped_title.text = "%s (%s) đang trang bị (%d/%d):" % [cls_name, _selected_char_id, equipped.size(), GameManager.MAX_EQUIP_SLOTS]
 	if equipped.is_empty():
 		var none_lbl := Label.new()
 		none_lbl.add_theme_font_size_override("font_size", 20)
@@ -130,7 +132,7 @@ func _refresh_equipped() -> void:
 		lbl.add_theme_font_size_override("font_size", 22)
 		var col: Color = _inventory_manager.get_rarity_color(rarity) if _inventory_manager != null else Color.WHITE
 		lbl.add_theme_color_override("font_color", col)
-		lbl.text = "• %s%s" % [item_name, (" (" + effect_text + ")") if not effect_text.is_empty() else ""]
+		lbl.text = "• %s%s  [%s đang dùng]" % [item_name, (" (" + effect_text + ")") if not effect_text.is_empty() else "", _selected_char_id]
 		row.add_child(lbl)
 
 		var btn_unequip := Button.new()
@@ -139,11 +141,33 @@ func _refresh_equipped() -> void:
 		btn_unequip.text = "Tháo"
 		btn_unequip.pressed.connect(func() -> void:
 			if _inventory_manager != null and _inventory_manager.unequip_item(item_id, _selected_char_id, _zone_manager):
-				toast_requested.emit("Đã tháo %s" % item_name)
+				toast_requested.emit("Đã tháo %s khỏi %s" % [item_name, _selected_char_id])
 				refresh()
 		)
 		row.add_child(btn_unequip)
 		equipped_list.add_child(row)
+
+
+func _get_char_display_name(entry: Dictionary) -> String:
+	if entry.is_empty():
+		return "?"
+	var class_id := str(entry.get("class", "nun"))
+	return str(DataLoader.get_class_data(class_id).get("name", class_id))
+
+
+func _get_item_owners(item_id: String) -> Array[String]:
+	var owners: Array[String] = []
+	for entry in GameManager.characters:
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		var raw_eq: Variant = entry.get("equipped_items", [])
+		if typeof(raw_eq) != TYPE_ARRAY:
+			continue
+		if not (raw_eq as Array).has(item_id):
+			continue
+		var cid := str(entry.get("id", ""))
+		owners.append("%s (%s)" % [_get_char_display_name(entry), cid])
+	return owners
 
 
 func _build_item_row(item_id: String, qty: int) -> Control:
@@ -173,6 +197,15 @@ func _build_item_row(item_id: String, qty: int) -> Control:
 	title.add_theme_color_override("font_color", color)
 	title.text = "%s  ×%d  (%dV/cái)" % [item_name, qty, sell_value]
 	vbox.add_child(title)
+
+	var owners := _get_item_owners(item_id)
+	if not owners.is_empty():
+		var owner_lbl := Label.new()
+		owner_lbl.add_theme_font_size_override("font_size", 20)
+		owner_lbl.add_theme_color_override("font_color", Color(0.55, 0.9, 0.65, 1.0))
+		owner_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		owner_lbl.text = "Đang trang bị bởi: %s" % ", ".join(owners)
+		vbox.add_child(owner_lbl)
 
 	var detail := desc
 	if not effect_text.is_empty():
