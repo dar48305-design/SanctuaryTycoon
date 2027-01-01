@@ -10,6 +10,7 @@ const ITEMS_PATH := "res://data/items.json"
 const SKILLS_PATH := "res://data/skills.json"
 const RELICS_PATH := "res://data/relics.json"
 const QUESTS_PATH := "res://data/quests.json"
+const HUNTING_PATH := "res://data/hunting.json"
 
 var classes: Dictionary = {}
 var zones: Dictionary = {}
@@ -18,6 +19,8 @@ var skills: Dictionary = {}
 var relics: Dictionary = {}
 var relic_sets: Dictionary = {}
 var quests: Dictionary = {}
+var difficulties: Dictionary = {}
+var densities: Dictionary = {}
 var is_loaded: bool = false
 
 
@@ -33,6 +36,8 @@ func load_all() -> bool:
 	relics.clear()
 	relic_sets.clear()
 	quests.clear()
+	difficulties.clear()
+	densities.clear()
 
 	var ok_classes := _load_string_indexed(CLASSES_PATH, "classes", classes)
 	var ok_zones := _load_int_indexed(ZONES_PATH, "zones", zones)
@@ -40,8 +45,9 @@ func load_all() -> bool:
 	var ok_skills := _load_skills(SKILLS_PATH)
 	var ok_relics := _load_relics(RELICS_PATH)
 	var ok_quests := _load_string_indexed(QUESTS_PATH, "quests", quests)
+	var ok_hunting := _load_string_indexed(HUNTING_PATH, "difficulties", difficulties) and _load_string_indexed(HUNTING_PATH, "densities", densities)
 
-	is_loaded = ok_classes and ok_zones and ok_items and ok_skills and ok_relics and ok_quests
+	is_loaded = ok_classes and ok_zones and ok_items and ok_skills and ok_relics and ok_quests and ok_hunting
 	if is_loaded:
 		data_loaded.emit()
 	return is_loaded
@@ -61,6 +67,22 @@ func get_zone_data(zone_id: int) -> Dictionary:
 
 func get_all_zones() -> Dictionary:
 	return zones
+
+
+func get_all_difficulties() -> Dictionary:
+	return difficulties
+
+
+func get_difficulty_data(difficulty_id: String) -> Dictionary:
+	return difficulties.get(difficulty_id, {})
+
+
+func get_all_densities() -> Dictionary:
+	return densities
+
+
+func get_density_data(density_id: String) -> Dictionary:
+	return densities.get(density_id, {})
 
 
 func get_item_data(item_id: String) -> Dictionary:

@@ -18,11 +18,12 @@ func roll_zone_loot(zone_id: int) -> Array:
 	var loot_table: Variant = zone_data.get("loot_table", [])
 	if typeof(loot_table) != TYPE_ARRAY:
 		return drops
+	var loot_chance_mult := float(GameManager.get_zone_modifiers(zone_id).get("loot_chance_mult", 1.0))
 
 	for entry in loot_table:
 		if typeof(entry) != TYPE_DICTIONARY:
 			continue
-		var chance := float(entry.get("chance", 0.0))
+		var chance := clampf(float(entry.get("chance", 0.0)) * loot_chance_mult, 0.0, 0.95)
 		if randf() <= chance:
 			var item_id := str(entry.get("item_id", ""))
 			if item_id.is_empty():

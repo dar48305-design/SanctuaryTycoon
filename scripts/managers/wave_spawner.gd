@@ -3,7 +3,7 @@ extends Node
 
 ## Timer-driven corrupted believer spawner configured by res://data/zones.json.
 
-signal spawn_requested(zone_id: int, hp_mult: float, reward_mult: float)
+signal spawn_requested(zone_id: int, hp_mult: float, reward_mult: float, damage_mult: float)
 
 const BELIEVERS_PER_WAVE := 5
 
@@ -12,6 +12,7 @@ var spawn_interval: float = 4.0
 var max_believers: int = 4
 var corruption_hp_mult: float = 1.0
 var reward_mult: float = 1.0
+var monster_damage_mult: float = 1.0
 
 var wave_number: int = 1
 var total_purified: int = 0
@@ -23,16 +24,22 @@ var _initialized: bool = false
 
 func setup(p_zone_id: int) -> void:
 	zone_id = p_zone_id
-	var data := DataLoader.get_zone_data(zone_id)
-	spawn_interval = maxf(0.8, float(data.get("spawn_interval", 4.0)))
-	max_believers = maxi(1, int(data.get("max_believers", 4)))
-	corruption_hp_mult = maxf(0.5, float(data.get("corruption_hp_mult", 1.0)))
-	reward_mult = maxf(0.5, float(data.get("reward_mult", 1.0)))
+	refresh()
 	wave_number = 1
 	total_purified = 0
 	active_count = 0
 	_spawn_timer = 0.2
 	_initialized = true
+
+
+## Re-reads zone data combined with the saved difficulty and density.
+func refresh() -> void:
+	var mods: Dictionary = GameManager.get_zone_modifiers(zone_id)
+	spawn_interval = maxf(0.8, float(mods.get("spawn_interval", 4.0)))
+	max_believers = maxi(1, int(mods.get("max_believers", 4)))
+	corruption_hp_mult = maxf(0.5, float(mods.get("hp_mult", 1.0)))
+	reward_mult = maxf(0.5, float(mods.get("reward_mult", 1.0)))
+	monster_damage_mult = maxf(0.5, float(mods.get("monster_damage_mult", 1.0)))
 
 
 func tick(delta: float, current_active: int) -> void:
@@ -46,7 +53,7 @@ func tick(delta: float, current_active: int) -> void:
 	if _spawn_timer <= 0.0:
 		_spawn_timer = spawn_interval
 		var wave_scale := 1.0 + float(wave_number - 1) * 0.08
-		spawn_requested.emit(zone_id, corruption_hp_mult * wave_scale, reward_mult)
+		spawn_requested.emit(zone_id, corruption_hp_mult * wave_scale, reward_mult, monster_damage_mult)
 
 
 func register_purified() -> void:

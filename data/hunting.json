@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "difficulties": [
+    {
+      "id": "normal",
+      "name": "Thường",
+      "hp_mult": 1.0,
+      "damage_mult": 1.0,
+      "reward_mult": 1.0,
+      "loot_chance_mult": 1.0,
+      "unlock_church_level": 1,
+      "description": "Quái và phần thưởng ở mức gốc của bãi."
+    },
+    {
+      "id": "hard",
+      "name": "Khó",
+      "hp_mult": 2.0,
+      "damage_mult": 1.15,
+      "reward_mult": 1.6,
+      "loot_chance_mult": 1.25,
+      "unlock_church_level": 2,
+      "description": "Quái trâu hơn, đánh đau hơn, thưởng +60%, tỉ lệ rơi đồ +25%."
+    },
+    {
+      "id": "hell",
+      "name": "Địa ngục",
+      "hp_mult": 3.6,
+      "damage_mult": 1.3,
+      "reward_mult": 2.5,
+      "loot_chance_mult": 1.5,
+      "unlock_church_level": 4,
+      "description": "Quái rất mạnh, thưởng x2.5, tỉ lệ rơi đồ +50%."
+    }
+  ],
+  "densities": [
+    {
+      "id": "sparse",
+      "name": "Thưa",
+      "count_mult": 0.6,
+      "spawn_interval_mult": 1.35,
+      "reward_mult": 0.85,
+      "damage_mult": 1.0,
+      "kill_rate_mult": 0.75,
+      "unlock_church_level": 1,
+      "description": "Ít quái, xuất hiện chậm, thưởng còn 85%."
+    },
+    {
+      "id": "normal",
+      "name": "Vừa",
+      "count_mult": 1.0,
+      "spawn_interval_mult": 1.0,
+      "reward_mult": 1.0,
+      "damage_mult": 1.0,
+      "kill_rate_mult": 1.0,
+      "unlock_church_level": 1,
+      "description": "Mật độ tiêu chuẩn của bãi."
+    },
+    {
+      "id": "dense",
+      "name": "Đông",
+      "count_mult": 1.5,
+      "spawn_interval_mult": 0.75,
+      "reward_mult": 1.15,
+      "damage_mult": 1.05,
+      "kill_rate_mult": 1.25,
+      "unlock_church_level": 2,
+      "description": "Nhiều quái hơn 50%, ra nhanh hơn, thưởng +15%."
+    },
+    {
+      "id": "chaos",
+      "name": "Hỗn loạn",
+      "count_mult": 2.2,
+      "spawn_interval_mult": 0.55,
+      "reward_mult": 1.35,
+      "damage_mult": 1.1,
+      "kill_rate_mult": 1.5,
+      "unlock_church_level": 3,
+      "description": "Quái đông gấp đôi, ra rất nhanh, thưởng +35%."
+    }
+  ]
+}
