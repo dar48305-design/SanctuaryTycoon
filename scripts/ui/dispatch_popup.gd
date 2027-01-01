@@ -157,9 +157,13 @@ func _build_character_card(entry: Dictionary) -> Control:
 		btn.custom_minimum_size = Vector2(0.0, 64.0)
 		btn.add_theme_font_size_override("font_size", 22)
 		var is_current := current_zone == zid
+		var is_locked := zid > 0 and not GameManager.is_zone_unlocked(zid)
 		var prefix := "✓ " if is_current else ("★ " if zid == _suggested_zone else "")
-		btn.text = prefix + str(z_info["label"])
-		btn.disabled = is_current
+		if is_locked:
+			btn.text = "%s (khóa)" % str(z_info["label"])
+		else:
+			btn.text = prefix + str(z_info["label"])
+		btn.disabled = is_current or is_locked
 		btn.pressed.connect(func() -> void: _on_assign(char_id, zid, str(z_info["label"])))
 		btn_row.add_child(btn)
 
