@@ -183,6 +183,10 @@ static func simulate(seconds: float, apply: bool = true) -> Dictionary:
 		var res: Dictionary = gm.add_character_exp(str(cid_raw), exp_amount)
 		summary["levels"] = int(summary["levels"]) + int(res.get("levels", 0))
 		summary["stars"] = int(summary["stars"]) + int(res.get("stars", 0))
+	if int(summary["kills"]) > 0:
+		gm.add_quest_progress("purify", int(summary["kills"]))
+	if int(summary["gold"]) > 0:
+		gm.add_quest_progress("gold_earned", int(summary["gold"]))
 	if auto_dispatch:
 		for cid_raw in assign.keys():
 			gm.assign_character_zone(str(cid_raw), int(assign[cid_raw]))
