@@ -24,11 +24,23 @@
 - [x] Thêm `export_presets.cfg` (preset **Android**, `arm64-v8a`, offline, xuất `build/SanctuaryTycoon.apk`), bỏ `export_presets.cfg` khỏi `.gitignore`, thêm `LICENSE` (MIT).
 - [x] Kiểm tra lại bằng Godot 4.3 headless sau khi sửa: import và chạy `main.tscn` 240 frame — không lỗi; smoke-test 22 mục cho mở khóa bãi, giá nâng cấp, `purify_bonus`, save/load — **22/22 đạt**. Godot nhận preset Android (chỉ thiếu export template/Android SDK/keystore trên máy kiểm tra).
 
+- [x] Xuất APK Android (bản debug) theo `ANDROID_BUILD.md`: Godot 4.3.stable headless + JDK 17 + Android SDK 34 (build-tools 34.0.0, platform 34) + export template Android 4.3.stable + debug keystore. Kết quả `build/SanctuaryTycoon.apk` (24 MB, đã ký debug, `apksigner verify` đạt). Kiểm tra gói bằng `aapt2`: package `com.personal.sanctuarytycoon`, versionName `1.0`, nhãn `Sanctuary Tycoon`, `minSdk 21`, `targetSdk 34`, chỉ `arm64-v8a`, màn hình dọc (`screenOrientation=1`), không có quyền nào (không Internet), có PCK + `data/*.json` + scene bên trong.
+- [x] Lệnh `--export-release "Android"` báo `Could not find keystore, unable to export.` khi chưa khai báo release keystore (đã ghi chú vào `ANDROID_BUILD.md`). Cảnh báo `No project icon specified` vẫn còn (thuộc backlog biểu tượng app).
+- [x] Kiểm tra giao diện ở kích thước `1080×1920` (khung dọc) bằng bản chạy Godot trên nhân Linux có Xvfb + Vulkan phần mềm (lavapipe), kịch bản tự động bấm bằng sự kiện chuột thật và chụp 15 ảnh màn hình:
+  - Bố cục: mọi nút/nhãn của HUD, thanh tab, ChurchView, Zone 1/2/3, popup Điều phối và Túi đồ nằm trong khung `1080×1920`, không tràn chữ (`fit=OK`), không cắt dòng. Tiêu đề Bãi 2 dài sát mép nhưng vẫn đủ chỗ.
+  - Nhãn khóa: thanh tab hiện `Bãi 2 (khóa)`/`Bãi 3 (khóa)` màu mờ và bị vô hiệu; bấm thử vào tab khóa không đổi khu, không hiện toast. Popup Điều phối cũng hiện `(khóa)` và vô hiệu. Nâng cấp Chính điện Lv.2/Lv.3: toast `Mở khóa Bãi 2!/Bãi 3!`, tab hết `(khóa)` và bấm được.
+  - Luồng nghỉ: điều `nun_01` ra Bãi 1 → tab hiện `Bãi 1 (1)` → chạy đủ vòng `MOVE_TO_ZONE → PURIFY → COLLECT_LOOT → RETURN_TO_CHURCH → REST`; loot `+15V +8TN +1NL (+1 đồ)`, Vàng 100 → 160; nhân vật về Nhà thờ hiện `REST`, thanh thể lực hồi dần (5.9 → 19); hết nghỉ tự quay lại bãi.
+  - Lưu/nền/mở lại: bấm `Lưu` hiện `Đã lưu!`; tín hiệu xuống nền `APPLICATION_FOCUS_OUT`/`APPLICATION_PAUSED` tự ghi save (không cần bấm Lưu); tải lại giữ đúng Vàng, cấp Nhà thờ, bãi mở khóa; save JSON đúng 5 key.
+- [x] Sửa 2 lỗi phát hiện khi test:
+  - Ký tự `✓`, `★`, `→` không có trong font mặc định nên hiện thành ô vuông: đổi sang `•` (khu hiện tại), `>` (khu gợi ý), tiêu đề `Điều phối nhân vật — Bãi N`, toast `Đã điều X sang bãi`, nút lưu `Đã lưu!`. Quét toàn bộ chữ hiển thị ở 4 màn hình: không còn ký tự thiếu.
+  - Popup Điều phối dựng lại danh sách mỗi 0,45 giây nên nút bị xóa khi ngón tay đang nhấn: giữ 0,75 giây rồi thả thì không điều phối được. Đã sửa: tạm dừng dựng lại khi đang nhấn nút; test lại giữ 0,75 giây điều phối thành công.
+- [ ] Chạy APK trên **máy Android thật hoặc emulator** (CHƯA LÀM ĐƯỢC): máy kiểm tra không có `/dev/kvm`, chỉ 2 CPU/4 GB RAM, không cài được emulator Android. Vì vậy chưa xác minh: cài đặt/chạy thật trên ART, cảm ứng đa điểm, vùng an toàn tai thỏ/thanh trạng thái, âm thanh, hiệu năng và autosave khi Android thật đưa app xuống nền.
+
 ## Đang làm dở
 - Chưa có.
 
 ## Bước tiếp theo duy nhất
-- Export APK theo `ANDROID_BUILD.md` và test trên máy Android thật hoặc emulator: bố cục chữ, kích thước nút màn hình dọc `1080×1920`, nhãn `Bãi 2 (khóa)`/`Bãi 3 (khóa)` trên thanh tab, luồng `RETURN_TO_CHURCH → REST`, và đưa app xuống nền rồi mở lại.
+- Cài `build/SanctuaryTycoon.apk` lên máy Android thật (bật "Cài từ nguồn không rõ") rồi chạy checklist trong `ANDROID_BUILD.md` mục 3, đặc biệt: tai thỏ/thanh trạng thái, cảm ứng thật, âm thanh, đưa app xuống nền rồi mở lại.
 
 ## Bàn giao nhanh cho Agent kế tiếp
 - **Thứ tự autoload (`project.godot`):** `DataLoader` → `SaveManager` → `GameManager` → `LocalAssetLoader`.
