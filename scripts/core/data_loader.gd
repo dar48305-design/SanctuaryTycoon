@@ -1,16 +1,18 @@
 extends Node
 
-## Loads static JSON game data (classes, zones, items) from res://data/.
+## Loads static JSON game data (classes, zones, items, skills) from res://data/.
 
 signal data_loaded
 
 const CLASSES_PATH := "res://data/classes.json"
 const ZONES_PATH := "res://data/zones.json"
 const ITEMS_PATH := "res://data/items.json"
+const SKILLS_PATH := "res://data/skills.json"
 
 var classes: Dictionary = {}
 var zones: Dictionary = {}
 var items: Dictionary = {}
+var skills: Dictionary = {}
 var is_loaded: bool = false
 
 
@@ -22,12 +24,14 @@ func load_all() -> bool:
 	classes.clear()
 	zones.clear()
 	items.clear()
+	skills.clear()
 
 	var ok_classes := _load_string_indexed(CLASSES_PATH, "classes", classes)
 	var ok_zones := _load_int_indexed(ZONES_PATH, "zones", zones)
 	var ok_items := _load_string_indexed(ITEMS_PATH, "items", items)
+	var ok_skills := _load_skills(SKILLS_PATH)
 
-	is_loaded = ok_classes and ok_zones and ok_items
+	is_loaded = ok_classes and ok_zones and ok_items and ok_skills
 	if is_loaded:
 		data_loaded.emit()
 	return is_loaded
@@ -55,6 +59,38 @@ func get_item_data(item_id: String) -> Dictionary:
 
 func get_all_items() -> Dictionary:
 	return items
+
+
+## Returns the list of tiers for a class. Each tier: { tier, level_req, branches: [...] }.
+func get_class_skill_tiers(class_id: String) -> Array:
+	var raw: Variant = skills.get(class_id, [])
+	if typeof(raw) == TYPE_ARRAY:
+		return raw as Array
+	return []
+
+
+func get_skill_tier(class_id: String, tier: int) -> Dictionary:
+	for raw in get_class_skill_tiers(class_id):
+		if typeof(raw) == TYPE_DICTIONARY and int((raw as Dictionary).get("tier", 0)) == tier:
+			return raw as Dictionary
+	return {}
+
+
+func get_skill_data(class_id: String, branch_id: String) -> Dictionary:
+	for raw_tier in get_class_skill_tiers(class_id):
+		if typeof(raw_tier) != TYPE_DICTIONARY:
+			continue
+		var tier_data: Dictionary = raw_tier
+		var branches: Variant = tier_data.get("branches", [])
+		if typeof(branches) != TYPE_ARRAY:
+			continue
+		for raw_branch in branches:
+			if typeof(raw_branch) == TYPE_DICTIONARY and str((raw_branch as Dictionary).get("id", "")) == branch_id:
+				var out: Dictionary = (raw_branch as Dictionary).duplicate(true)
+				out["tier"] = int(tier_data.get("tier", 1))
+				out["level_req"] = int(tier_data.get("level_req", 1))
+				return out
+	return {}
 
 
 func _read_json_dict(path: String) -> Dictionary:
@@ -115,3 +151,18 @@ func _load_int_indexed(path: String, list_key: String, target: Dictionary) -> bo
 			var entry_id := int(entry["id"])
 			target[entry_id] = entry
 	return true
+
+
+func _load_skills(path: String) -> bool:
+	var root := _read_json_dict(path)
+	if root.is_empty():
+		return false
+	var raw_classes: Variant = root.get("classes", null)
+	if typeof(raw_classes) != TYPE_DICTIONARY:
+		push_error("DataLoader: missing object 'classes' in %s" % path)
+		return false
+	for class_id in (raw_classes as Dictionary).keys():
+		var tiers: Variant = (raw_classes as Dictionary)[class_id]
+		if typeof(tiers) == TYPE_ARRAY:
+			skills[str(class_id)] = tiers
+	return not skills.is_empty()
