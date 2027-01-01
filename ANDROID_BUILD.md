@@ -32,10 +32,10 @@ Autoload `LocalAssetLoader` tự tìm asset theo thứ tự:
 Nếu thiếu bất kỳ file nào, game vẫn chạy bình thường với hình khối placeholder và im lặng an toàn.
 
 ## 3. Checklist smoke-test trên máy Android thật
-- [ ] Khởi động game thấy Nhà thờ, Nữ tu `nun_01`, Vàng `100`, nút `Điều phối / Túi đồ / 1x / SFX / Lưu`, tab `Bãi 2 (khóa)` và `Bãi 3 (khóa)` không bấm được.
-- [ ] Bấm **Điều phối** → cử `nun_01` ra **Bãi 1** → tab hiển thị `Bãi 1 (1)`; nút `Bãi 2`/`Bãi 3` hiện `(khóa)` và bị vô hiệu.
-- [ ] Quan sát vòng lặp `MOVE_TO_ZONE → PURIFY → COLLECT_LOOT → RETURN_TO_CHURCH → REST` và floating text `+V +TN +NL`.
-- [ ] Nâng cấp **Chính điện** lên Lv.2 → toast báo `Mở khóa Bãi 2!`, tab `Bãi 2` hết `(khóa)`; lên Lv.3 → mở `Bãi 3`.
-- [ ] Thử nút tốc độ `1x ↔ 2x`, nâng cấp **Chính điện / Bệnh xá / Bàn thờ** (giá khác nhau), tuyển thêm **Linh mục / Thánh nữ** (kiểm tra sóng AoE và % Buff Linh mục).
-- [ ] Mở **Túi đồ**: bán vật phẩm, dùng `Thảo mộc ban phước`, trang bị & **Tháo (Unequip)** trang bị; trang bị `Nến thánh` thấy `Thanh tẩy` tăng thêm 2.
+- [ ] Khởi động game thấy Nhà thờ, Nữ tu `nun_01`, Vàng `100`; thanh đáy có `Nhân vật` / `Túi đồ` / `Thêm ...` và tab `Nhà thờ` / `Bãi 1` / `Bãi 2 (khóa)` / `Bãi 3 (khóa)` (tab khóa không bấm được); Nhà thờ có 2 nút `Nâng cấp công trình` / `Tuyển nhân vật`.
+- [ ] Bấm **Nhân vật** → cử `nun_01` ra **Bãi 1** → tab hiển thị `Bãi 1 (1)`; nút `Bãi 2`/`Bãi 3` hiện `(khóa)` và bị vô hiệu.
+- [ ] Quan sát vòng lặp `MOVE_TO_ZONE → CHASE_ATTACK → COLLECT_LOOT → RETURN_TO_CHURCH → REST` và floating text `+V +TN +NL`; bệnh nhân tự đi và bỏ chạy khi bị đuổi.
+- [ ] Bấm **Nâng cấp công trình** → nâng **Chính điện** lên Lv.2 → toast báo `Mở khóa Bãi 2!`, tab `Bãi 2` hết `(khóa)`; lên Lv.3 → mở `Bãi 3`.
+- [ ] Bấm **Thêm ...**: đổi tốc độ `1x ↔ 2x`, bật/tắt SFX, bật/tắt `Tự động ra bãi`, bấm `Lưu tiến trình`.
+- [ ] Mở **Túi đồ**: bán vật phẩm, dùng `Thảo mộc ban phước`, trang bị & **Tháo (Unequip)** trang bị; thấy dòng `Đang trang bị bởi: ...` ghi rõ nhân vật; trang bị `Nến thánh` thấy `Thanh tẩy` tăng thêm 2.
 - [ ] Đưa app xuống nền rồi mở lại để xác nhận autosave JSON giữ nguyên tiến trình.

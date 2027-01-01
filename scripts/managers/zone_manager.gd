@@ -68,6 +68,21 @@ func _process(delta: float) -> void:
 		if spawner != null:
 			var active_list: Array = _believers_by_zone.get(z_id, [])
 			spawner.tick(delta, active_list.size())
+		_update_believer_ai(z_id, delta)
+
+
+func _update_believer_ai(zone_id: int, delta: float) -> void:
+	var list: Array = _believers_by_zone.get(zone_id, [])
+	if list.is_empty():
+		return
+	var threats: Array = []
+	for c in _characters_by_id.values():
+		if is_instance_valid(c) and (c as CharacterBase).active_area == zone_id:
+			threats.append((c as CharacterBase).position)
+	var bounds := Rect2(70.0, 110.0, 820.0, 500.0)
+	for b in list:
+		if is_instance_valid(b):
+			(b as BelieverEntity).advance(delta, threats, bounds)
 
 
 func _setup_spawners() -> void:

@@ -20,7 +20,7 @@
 - **Vòng lặp gameplay:**
   - Con chiên bị quái xâm lấn xuất hiện theo wave tại 3 bãi.
   - Người chơi điều phối Nun / Thánh nữ / Linh mục đến từng bãi cụ thể.
-  - Nhân vật chạy State Machine: `IDLE` → `MOVE_TO_ZONE` → `PURIFY` → `COLLECT_LOOT` → `RETURN_TO_CHURCH` → `REST`.
+  - Nhân vật chạy State Machine: `IDLE` → `MOVE_TO_ZONE` → `CHASE_ATTACK` → `COLLECT_LOOT` → `RETURN_TO_CHURCH` → `REST`.
   - Nhận item rơi ra → nâng cấp nhân vật và nhà thờ → mở khóa hiệu suất cao hơn ở các bãi sâu.
 
 ## 4. Kiến trúc thư mục
