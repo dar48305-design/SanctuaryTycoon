@@ -116,7 +116,11 @@ func _connect_signals() -> void:
 	zone_manager.zone_stats_updated.connect(_on_zone_stats_updated)
 
 	GameManager.resources_changed.connect(func(_r: Dictionary) -> void: _refresh_header())
-	GameManager.church_level_changed.connect(func(_c: Dictionary) -> void: _refresh_header())
+	GameManager.church_level_changed.connect(func(_c: Dictionary) -> void:
+		_refresh_header()
+		_refresh_nav_counts()
+		_show_area(GameManager.current_area)
+	)
 	GameManager.area_changed.connect(_show_area)
 	GameManager.game_saved.connect(func() -> void: _update_save_button_label())
 	GameManager.characters_changed.connect(func(_ch: Array) -> void:
@@ -127,6 +131,9 @@ func _connect_signals() -> void:
 
 
 func _switch_area(area_id: int) -> void:
+	if area_id > 0 and not GameManager.is_zone_unlocked(area_id):
+		_show_toast("Bãi %d chưa mở. Nâng cấp Chính điện lên Lv.%d để mở." % [area_id, GameManager.get_zone_unlock_level(area_id)])
+		return
 	GameManager.set_current_area(area_id)
 	_show_area(area_id)
 
@@ -140,7 +147,9 @@ func _show_area(area_id: int) -> void:
 	for id_key in _nav_buttons.keys():
 		var btn: Button = _nav_buttons[id_key]
 		if btn != null:
-			btn.disabled = (int(id_key) == area_id)
+			var zid := int(id_key)
+			var locked := zid > 0 and not GameManager.is_zone_unlocked(zid)
+			btn.disabled = (zid == area_id) or locked
 
 
 func _refresh_header() -> void:
@@ -172,8 +181,11 @@ func _refresh_nav_counts() -> void:
 		var zid := int(id_key)
 		var btn: Button = _nav_buttons[id_key]
 		if btn != null:
-			var cnt := int(counts.get(zid, 0))
 			var base_text := str(labels.get(zid, ""))
+			if zid > 0 and not GameManager.is_zone_unlocked(zid):
+				btn.text = "%s (khóa)" % base_text
+				continue
+			var cnt := int(counts.get(zid, 0))
 			btn.text = "%s (%d)" % [base_text, cnt] if cnt > 0 else base_text
 
 
