@@ -1,10 +1,10 @@
 # Godot 4
 .godot/
 *.translation
-export_presets.cfg
 *.apk
 *.aab
 *.keystore
+build/
 
 # Tài nguyên local không push lên Git
 local_assets/
