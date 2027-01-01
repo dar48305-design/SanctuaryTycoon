@@ -4,12 +4,11 @@
 1. Mở project bằng **Godot 4.3+** (renderer đã đặt sẵn `mobile`, màn hình dọc `1080×1920`).
 2. Vào **Editor → Manage Export Templates** và tải template đúng phiên bản Godot.
 3. Cài **Android SDK / OpenJDK 17** và khai báo đường dẫn tại **Editor → Editor Settings → Export → Android**.
-4. Vào **Project → Export → Add… → Android**:
-   - Đặt `Unique Name` (ví dụ: `com.personal.sanctuarytycoon`).
-   - Kiến trúc: bật `arm64-v8a` (tối ưu dung lượng cho máy Android hiện đại).
-   - Orientation: `Portrait` (khớp `window/handheld/orientation=1`).
-   - Permissions: không cần quyền Internet (game chạy offline 100%).
-5. Nhấn **Export Project…** (tạo `SanctuaryTycoon.apk` — đã nằm trong `.gitignore`).
+4. Repo đã có sẵn `export_presets.cfg` với preset **Android**: `arm64-v8a`, `package/unique_name = com.personal.sanctuarytycoon`, `package/name = Sanctuary Tycoon`, không xin quyền Internet (game chạy offline 100%), xuất ra `build/SanctuaryTycoon.apk` (thư mục `build/` đã nằm trong `.gitignore`). Không cần tạo preset mới.
+   - Hướng màn hình dọc đã đặt trong `project.godot` (`window/handheld/orientation=1`).
+   - Lần đầu xuất, khai báo debug keystore tại **Editor Settings → Export → Android**.
+5. Nhấn **Export Project…** (hoặc chạy `godot --headless --export-release "Android" build/SanctuaryTycoon.apk`).
+6. Biểu tượng app chưa có trong repo (trường launcher icon để trống). Thêm ảnh 192×192 tại **Project → Export → Android → Launcher Icons** nếu muốn APK có icon riêng.
 
 ## 2. Đặt tài nguyên riêng (`local_assets/`)
 > Không commit nội dung trong `local_assets/` lên Git.
@@ -31,9 +30,10 @@ Autoload `LocalAssetLoader` tự tìm asset theo thứ tự:
 Nếu thiếu bất kỳ file nào, game vẫn chạy bình thường với hình khối placeholder và im lặng an toàn.
 
 ## 3. Checklist smoke-test trên máy Android thật
-- [ ] Khởi động game thấy Nhà thờ, Nữ tu `nun_01`, Vàng `100`, nút `Điều phối / Túi đồ / 1x / SFX / Lưu`.
-- [ ] Bấm **Điều phối** → cử `nun_01` ra **Bãi 1** → tab hiển thị `Bãi 1 (1)`.
+- [ ] Khởi động game thấy Nhà thờ, Nữ tu `nun_01`, Vàng `100`, nút `Điều phối / Túi đồ / 1x / SFX / Lưu`, tab `Bãi 2 (khóa)` và `Bãi 3 (khóa)` không bấm được.
+- [ ] Bấm **Điều phối** → cử `nun_01` ra **Bãi 1** → tab hiển thị `Bãi 1 (1)`; nút `Bãi 2`/`Bãi 3` hiện `(khóa)` và bị vô hiệu.
 - [ ] Quan sát vòng lặp `MOVE_TO_ZONE → PURIFY → COLLECT_LOOT → RETURN_TO_CHURCH → REST` và floating text `+V +TN +NL`.
-- [ ] Thử nút tốc độ `1x ↔ 2x`, nâng cấp **Chính điện / Bệnh xá / Bàn thờ**, tuyển thêm **Linh mục / Thánh nữ** (kiểm tra sóng AoE và % Buff Linh mục).
-- [ ] Mở **Túi đồ**: bán vật phẩm, dùng `Thảo mộc ban phước`, trang bị & **Tháo (Unequip)** trang bị.
+- [ ] Nâng cấp **Chính điện** lên Lv.2 → toast báo `Mở khóa Bãi 2!`, tab `Bãi 2` hết `(khóa)`; lên Lv.3 → mở `Bãi 3`.
+- [ ] Thử nút tốc độ `1x ↔ 2x`, nâng cấp **Chính điện / Bệnh xá / Bàn thờ** (giá khác nhau), tuyển thêm **Linh mục / Thánh nữ** (kiểm tra sóng AoE và % Buff Linh mục).
+- [ ] Mở **Túi đồ**: bán vật phẩm, dùng `Thảo mộc ban phước`, trang bị & **Tháo (Unequip)** trang bị; trang bị `Nến thánh` thấy `Thanh tẩy` tăng thêm 2.
 - [ ] Đưa app xuống nền rồi mở lại để xác nhận autosave JSON giữ nguyên tiến trình.
