@@ -7,6 +7,7 @@ signal toast_requested(message: String)
 var _zone_manager: ZoneManager = null
 var _suggested_zone: int = -1
 var _refresh_timer: float = 0.0
+var _pointer_down: bool = false
 
 @onready var title_label: Label = $Panel/Margin/VBox/HeaderRow/TitleLabel
 @onready var btn_close: Button = $Panel/Margin/VBox/HeaderRow/BtnClose
@@ -26,10 +27,11 @@ func setup(p_zone_manager: ZoneManager) -> void:
 
 func open(suggested_zone: int = -1) -> void:
 	_suggested_zone = suggested_zone
+	_pointer_down = false
 	visible = true
 	if title_label != null:
 		if suggested_zone >= 1 and suggested_zone <= 3:
-			title_label.text = "Điều phối nhân vật → Bãi %d" % suggested_zone
+			title_label.text = "Điều phối nhân vật — Bãi %d" % suggested_zone
 		else:
 			title_label.text = "Điều phối nhân vật"
 	refresh()
@@ -37,10 +39,12 @@ func open(suggested_zone: int = -1) -> void:
 
 func close() -> void:
 	visible = false
+	_pointer_down = false
 
 
 func _process(delta: float) -> void:
-	if not visible:
+	# Do not rebuild the list while a finger is held down: a freed button would swallow the tap.
+	if not visible or _pointer_down:
 		return
 	_refresh_timer += delta
 	if _refresh_timer >= 0.45:
@@ -117,6 +121,8 @@ func _build_character_card(entry: Dictionary) -> Control:
 	btn_lv.add_theme_font_size_override("font_size", 20)
 	btn_lv.text = "Lên cấp (%dV)" % lv_cost
 	btn_lv.disabled = GameManager.get_resource("gold") < lv_cost
+	btn_lv.button_down.connect(func() -> void: _pointer_down = true)
+	btn_lv.button_up.connect(func() -> void: _pointer_down = false)
 	btn_lv.pressed.connect(func() -> void: _on_level_up(char_id, cls_name))
 	top_row.add_child(btn_lv)
 
@@ -158,12 +164,15 @@ func _build_character_card(entry: Dictionary) -> Control:
 		btn.add_theme_font_size_override("font_size", 22)
 		var is_current := current_zone == zid
 		var is_locked := zid > 0 and not GameManager.is_zone_unlocked(zid)
-		var prefix := "✓ " if is_current else ("★ " if zid == _suggested_zone else "")
+		# Use only glyphs present in the bundled font (✓ and ★ render as empty boxes on Android).
+		var prefix := "• " if is_current else ("> " if zid == _suggested_zone else "")
 		if is_locked:
 			btn.text = "%s (khóa)" % str(z_info["label"])
 		else:
 			btn.text = prefix + str(z_info["label"])
 		btn.disabled = is_current or is_locked
+		btn.button_down.connect(func() -> void: _pointer_down = true)
+		btn.button_up.connect(func() -> void: _pointer_down = false)
 		btn.pressed.connect(func() -> void: _on_assign(char_id, zid, str(z_info["label"])))
 		btn_row.add_child(btn)
 
@@ -171,15 +180,17 @@ func _build_character_card(entry: Dictionary) -> Control:
 
 
 func _on_assign(char_id: String, zone_id: int, label: String) -> void:
+	_pointer_down = false
 	if _zone_manager != null:
 		_zone_manager.assign_character_zone(char_id, zone_id)
 	else:
 		GameManager.assign_character_zone(char_id, zone_id)
-	toast_requested.emit("Đã điều %s → %s" % [char_id, label])
+	toast_requested.emit("Đã điều %s sang %s" % [char_id, label])
 	refresh()
 
 
 func _on_level_up(char_id: String, cls_name: String) -> void:
+	_pointer_down = false
 	if GameManager.level_up_character(char_id):
 		if _zone_manager != null:
 			_zone_manager.notify_character_stats_updated(char_id)
