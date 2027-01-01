@@ -61,7 +61,8 @@
       "buff_multiplier": 1.0,
       "recruit_cost": 0,
       "reward_gold": 15,
-      "reward_faith": 8
+      "reward_faith": 8,
+      "reward_materials": 1
     }
   ]
 }
