@@ -12,6 +12,14 @@ signal game_saved
 
 const AUTOSAVE_INTERVAL := 15.0
 const MAX_EQUIP_SLOTS := 3
+const ZONE_IDS: Array[int] = [1, 2, 3]
+
+# Upgrade costs per building: gold = gold_base * level^2, materials = max(0, (level - 1) * material_per_level).
+const BUILDING_UPGRADE_CONFIG := {
+	"main": { "gold_base": 80, "material_per_level": 2 },
+	"infirmary": { "gold_base": 60, "material_per_level": 1 },
+	"altar": { "gold_base": 100, "material_per_level": 3 }
+}
 
 var resources: Dictionary = {}
 var church_level: Dictionary = {}
@@ -64,7 +72,7 @@ func new_game() -> void:
 		_create_character_entry("nun_01", "nun", 1, 0)
 	]
 	inventory = {}
-	unlocked_zones = [1, 2, 3]
+	_refresh_unlocked_zones()
 	current_area = 0
 	_dirty = false
 	_autosave_timer = 0.0
@@ -120,15 +128,9 @@ func load_game() -> bool:
 	if characters.is_empty():
 		characters.append(_create_character_entry("nun_01", "nun", 1, 0))
 
+	# Zones open again from the saved church level so old saves follow the unlock rule too.
 	unlocked_zones = []
-	var raw_zones: Variant = data.get("unlocked_zones", [1, 2, 3])
-	if typeof(raw_zones) == TYPE_ARRAY:
-		for z in raw_zones:
-			var zi := int(z)
-			if zi >= 1 and zi <= 3 and not unlocked_zones.has(zi):
-				unlocked_zones.append(zi)
-	if unlocked_zones.is_empty():
-		unlocked_zones = [1, 2, 3]
+	_refresh_unlocked_zones()
 
 	_dirty = false
 	_autosave_timer = 0.0
@@ -148,6 +150,25 @@ func set_current_area(area_id: int) -> void:
 
 func is_zone_unlocked(zone_id: int) -> bool:
 	return unlocked_zones.has(zone_id)
+
+
+func get_zone_unlock_level(zone_id: int) -> int:
+	var zone_data := DataLoader.get_zone_data(zone_id)
+	return maxi(1, int(zone_data.get("unlock_church_level", 1)))
+
+
+func _refresh_unlocked_zones() -> void:
+	var main_lv := get_church_level("main")
+	var unlocked: Array[int] = []
+	for zid in ZONE_IDS:
+		var zone_data := DataLoader.get_zone_data(zid)
+		var unlocked_by_default := bool(zone_data.get("unlocked_by_default", false))
+		var required_lv := get_zone_unlock_level(zid)
+		if unlocked_by_default or main_lv >= required_lv:
+			unlocked.append(zid)
+	if unlocked.is_empty():
+		unlocked.append(1)
+	unlocked_zones = unlocked
 
 
 func get_resource(key: String) -> int:
@@ -177,12 +198,21 @@ func get_church_level(building: String = "main") -> int:
 
 func get_upgrade_cost(building: String = "main") -> int:
 	var lv := get_church_level(building)
-	return 80 * lv * lv
+	var cfg := _get_building_config(building)
+	return int(cfg.get("gold_base", 80)) * lv * lv
 
 
 func get_upgrade_material_cost(building: String = "main") -> int:
 	var lv := get_church_level(building)
-	return maxi(0, (lv - 1) * 2)
+	var cfg := _get_building_config(building)
+	return maxi(0, (lv - 1) * int(cfg.get("material_per_level", 0)))
+
+
+func _get_building_config(building: String) -> Dictionary:
+	var cfg: Variant = BUILDING_UPGRADE_CONFIG.get(building, null)
+	if typeof(cfg) == TYPE_DICTIONARY:
+		return cfg as Dictionary
+	return BUILDING_UPGRADE_CONFIG["main"] as Dictionary
 
 
 func get_church_reward_multiplier() -> float:
@@ -202,6 +232,7 @@ func upgrade_church(building: String = "main") -> bool:
 	resources["gold"] = get_resource("gold") - gold_cost
 	resources["materials"] = get_resource("materials") - mat_cost
 	church_level[building] = get_church_level(building) + 1
+	_refresh_unlocked_zones()
 	resources_changed.emit(resources)
 	church_level_changed.emit(church_level)
 	save_game()
@@ -344,6 +375,7 @@ func get_character_effective_stats(char_id: String, priest_buff_mult: float = 1.
 		return {}
 	var base: Dictionary = entry.get("stats", {})
 	var eff := base.duplicate(true)
+	var purify_bonus := 0.0
 	var eq_list: Variant = entry.get("equipped_items", [])
 	if typeof(eq_list) == TYPE_ARRAY:
 		for item_id in eq_list:
@@ -351,11 +383,13 @@ func get_character_effective_stats(char_id: String, priest_buff_mult: float = 1.
 			var effect: Dictionary = item_data.get("effect", {})
 			for stat_key in effect.keys():
 				var sk := str(stat_key)
-				if eff.has(sk):
+				if sk == "purify_bonus":
+					purify_bonus += float(effect[sk])
+				elif eff.has(sk):
 					eff[sk] = float(eff[sk]) + float(effect[sk])
 	var altar_mult := 1.0 + float(get_church_level("altar") - 1) * 0.12
 	var infirmary_mult := 1.0 + float(get_church_level("infirmary") - 1) * 0.25
-	eff["purify_power"] = float(eff.get("purify_power", 15.0)) * altar_mult * priest_buff_mult
+	eff["purify_power"] = float(eff.get("purify_power", 15.0)) * altar_mult * priest_buff_mult + purify_bonus
 	eff["rest_rate"] = float(eff.get("rest_rate", 14.0)) * infirmary_mult
 	return eff
 
