@@ -52,11 +52,12 @@ func configure_layers(
 
 	# Seed initial believers so each zone immediately feels alive when opened.
 	for z_id in ZONE_IDS:
-		var z_data := DataLoader.get_zone_data(z_id)
-		var hp_mult := float(z_data.get("corruption_hp_mult", 1.0))
-		var rw_mult := float(z_data.get("reward_mult", 1.0))
-		_spawn_believer(z_id, hp_mult, rw_mult)
-		_spawn_believer(z_id, hp_mult, rw_mult)
+		var mods := GameManager.get_zone_modifiers(z_id)
+		var hp_mult := float(mods.get("hp_mult", 1.0))
+		var rw_mult := float(mods.get("reward_mult", 1.0))
+		var dmg_mult := float(mods.get("monster_damage_mult", 1.0))
+		_spawn_believer(z_id, hp_mult, rw_mult, dmg_mult)
+		_spawn_believer(z_id, hp_mult, rw_mult, dmg_mult)
 
 
 func _process(delta: float) -> void:
@@ -95,11 +96,19 @@ func _setup_spawners() -> void:
 		_spawners[z_id] = spawner
 
 
-func _on_spawn_requested(zone_id: int, hp_mult: float, reward_mult: float) -> void:
-	_spawn_believer(zone_id, hp_mult, reward_mult)
+func _on_spawn_requested(zone_id: int, hp_mult: float, reward_mult: float, damage_mult: float) -> void:
+	_spawn_believer(zone_id, hp_mult, reward_mult, damage_mult)
 
 
-func _spawn_believer(zone_id: int, hp_mult: float, reward_mult: float) -> void:
+## Call after difficulty or density of a zone changed.
+func refresh_zone_modifiers(zone_id: int) -> void:
+	var spawner: WaveSpawner = _spawners.get(zone_id, null)
+	if spawner != null:
+		spawner.refresh()
+	_emit_zone_stats(zone_id)
+
+
+func _spawn_believer(zone_id: int, hp_mult: float, reward_mult: float, damage_mult: float = 1.0) -> void:
 	var layer: Node2D = _zone_believer_layers.get(zone_id, null)
 	if layer == null:
 		return
@@ -108,7 +117,7 @@ func _spawn_believer(zone_id: int, hp_mult: float, reward_mult: float) -> void:
 		return
 	layer.add_child(believer)
 	believer.position = _pick_believer_spawn_pos(zone_id)
-	believer.setup(zone_id, hp_mult, reward_mult)
+	believer.setup(zone_id, hp_mult, reward_mult, damage_mult)
 	var list: Array = _believers_by_zone.get(zone_id, [])
 	list.append(believer)
 	_believers_by_zone[zone_id] = list
@@ -444,7 +453,10 @@ func get_zone_stats(zone_id: int) -> Dictionary:
 		"wave": spawner.wave_number if spawner != null else 1,
 		"believers": believers.size(),
 		"purified": spawner.total_purified if spawner != null else 0,
-		"characters": char_count
+		"characters": char_count,
+		"max_believers": spawner.max_believers if spawner != null else 0,
+		"difficulty": GameManager.get_zone_difficulty(zone_id),
+		"density": GameManager.get_zone_density(zone_id)
 	}
 
 
