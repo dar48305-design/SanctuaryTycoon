@@ -156,8 +156,14 @@ func _connect_signals() -> void:
 	GameManager.church_level_changed.connect(func(_c: Dictionary) -> void:
 		_refresh_header()
 		_refresh_nav_counts()
+		_refresh_zone_headers()
 		_show_area(GameManager.current_area)
 	)
+	for zid_key in _zone_views.keys():
+		var z_view: VBoxContainer = _zone_views[zid_key]
+		if z_view.has_signal("difficulty_selected"):
+			z_view.difficulty_selected.connect(_on_zone_difficulty_selected)
+			z_view.density_selected.connect(_on_zone_density_selected)
 	GameManager.area_changed.connect(_show_area)
 	GameManager.characters_changed.connect(func(_ch: Array) -> void:
 		_refresh_zone_headers()
@@ -533,7 +539,42 @@ func _refresh_zone_headers() -> void:
 	for zid in [1, 2, 3]:
 		var z_view: VBoxContainer = _zone_views.get(zid, null)
 		if z_view != null:
+			z_view.refresh_modifiers()
 			z_view.update_stats(zone_manager.get_zone_stats(zid))
+
+
+func _on_zone_difficulty_selected(zone_id: int, difficulty_id: String) -> void:
+	var data := DataLoader.get_difficulty_data(difficulty_id)
+	if data.is_empty():
+		return
+	var display_name := str(data.get("name", difficulty_id))
+	if not GameManager.is_difficulty_unlocked(difficulty_id):
+		_show_toast("Độ khó %s cần Chính điện Lv.%d." % [display_name, maxi(1, int(data.get("unlock_church_level", 1)))])
+		return
+	if GameManager.set_zone_difficulty(zone_id, difficulty_id):
+		zone_manager.refresh_zone_modifiers(zone_id)
+		_refresh_zone_headers()
+		_refresh_afk_rate()
+		_show_toast("Bãi %d: Độ khó %s" % [zone_id, display_name])
+	else:
+		_show_toast("Bãi %d chưa mở." % zone_id)
+
+
+func _on_zone_density_selected(zone_id: int, density_id: String) -> void:
+	var data := DataLoader.get_density_data(density_id)
+	if data.is_empty():
+		return
+	var display_name := str(data.get("name", density_id))
+	if not GameManager.is_density_unlocked(density_id):
+		_show_toast("Mật độ %s cần Chính điện Lv.%d." % [display_name, maxi(1, int(data.get("unlock_church_level", 1)))])
+		return
+	if GameManager.set_zone_density(zone_id, density_id):
+		zone_manager.refresh_zone_modifiers(zone_id)
+		_refresh_zone_headers()
+		_refresh_afk_rate()
+		_show_toast("Bãi %d: Mật độ %s" % [zone_id, display_name])
+	else:
+		_show_toast("Bãi %d chưa mở." % zone_id)
 
 
 func _on_zone_stats_updated(zone_id: int, stats: Dictionary) -> void:
