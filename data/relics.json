@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "sets": [
+    {
+      "id": "dawn",
+      "name": "Bình minh",
+      "bonus": { "purify_power_pct": 0.05 },
+      "bonus_text": "Đủ bộ: Sức thanh tẩy +5%"
+    },
+    {
+      "id": "storm",
+      "name": "Bão tố",
+      "bonus": { "max_hp_pct": 0.06 },
+      "bonus_text": "Đủ bộ: Máu tối đa +6%"
+    },
+    {
+      "id": "night",
+      "name": "Bóng đêm",
+      "bonus": { "reward_pct": 0.08 },
+      "bonus_text": "Đủ bộ: Vàng và Tín ngưỡng từ bãi +8%"
+    }
+  ],
+  "relics": [
+    {
+      "id": "dawn_candle",
+      "name": "Nến lễ bình minh",
+      "set": "dawn",
+      "rarity": "common",
+      "cost_item": "ancient_relic",
+      "cost": 1,
+      "description": "Di vật của buổi lễ đầu tiên trong nhà thờ.",
+      "effect": { "purify_power_pct": 0.03 }
+    },
+    {
+      "id": "dawn_bell",
+      "name": "Chuông tích bình minh",
+      "set": "dawn",
+      "rarity": "uncommon",
+      "cost_item": "ancient_relic",
+      "cost": 1,
+      "description": "Tiếng chuông đánh thức bình minh mỗi sớm.",
+      "effect": { "purify_power_pct": 0.05 }
+    },
+    {
+      "id": "dawn_crown",
+      "name": "Vương miện tia sáng",
+      "set": "dawn",
+      "rarity": "rare",
+      "cost_item": "ancient_relic",
+      "cost": 1,
+      "description": "Vật báu chỉ các Thánh nữ đời đầu được mang.",
+      "effect": { "purify_power_pct": 0.08 }
+    },
+    {
+      "id": "storm_shield",
+      "name": "Khiên thánh bão tố",
+      "set": "storm",
+      "rarity": "common",
+      "cost_item": "ancient_relic",
+      "cost": 1,
+      "description": "Khiên gỗ đã đỡ bao cơn giông.",
+      "effect": { "max_hp_pct": 0.04 }
+    },
+    {
+      "id": "storm_cloak",
+      "name": "Áo choàng giông bão",
+      "set": "storm",
+      "rarity": "uncommon",
+      "cost_item": "ancient_relic",
+      "cost": 1,
+      "description": "Áo dệt từ sợi sét, bền hơn thép.",
+      "effect": { "max_hp_pct": 0.06 }
+    },
+    {
+      "id": "storm_heart",
+      "name": "Trái tim sấm sét",
+      "set": "storm",
+      "rarity": "rare",
+      "cost_item": "ancient_relic",
+      "cost": 1,
+      "description": "Chứa một tia sét cổ, đập theo nhịp người mang.",
+      "effect": { "max_hp_pct": 0.10 }
+    },
+    {
+      "id": "night_lantern",
+      "name": "Đèn lồng bóng đêm",
+      "set": "night",
+      "rarity": "common",
+      "cost_item": "ancient_relic",
+      "cost": 1,
+      "description": "Đèn dẫn đường cho người đi trong đêm.",
+      "effect": { "reward_pct": 0.03 }
+    },
+    {
+      "id": "night_coin",
+      "name": "Đồng xu cổ bóng đêm",
+      "set": "night",
+      "rarity": "uncommon",
+      "cost_item": "ancient_relic",
+      "cost": 1,
+      "description": "Đồng xu dùng để đổi lấy lời hứa của người xưa.",
+      "effect": { "reward_pct": 0.05 }
+    },
+    {
+      "id": "night_eye",
+      "name": "Con mắt hắc ám",
+      "set": "night",
+      "rarity": "rare",
+      "cost_item": "ancient_relic",
+      "cost": 1,
+      "description": "Nhìn thấy đường đến với của cải ẩn giấu.",
+      "effect": { "reward_pct": 0.08 }
+    }
+  ]
+}
