@@ -15,6 +15,26 @@ const CLASS_BADGES := {
 	"priest": "P"
 }
 
+# Multiple placeholder avatars per class: each character id gets a stable palette (body + veil).
+const NUN_AVATAR_VARIANTS := [
+	{ "body": Color(0.32, 0.56, 0.92, 1.0), "accent": Color(0.86, 0.92, 1.0, 1.0) },
+	{ "body": Color(0.24, 0.68, 0.74, 1.0), "accent": Color(0.82, 0.97, 0.98, 1.0) },
+	{ "body": Color(0.45, 0.47, 0.90, 1.0), "accent": Color(0.93, 0.90, 1.0, 1.0) },
+	{ "body": Color(0.62, 0.42, 0.86, 1.0), "accent": Color(0.96, 0.88, 1.0, 1.0) },
+	{ "body": Color(0.86, 0.44, 0.66, 1.0), "accent": Color(1.0, 0.90, 0.95, 1.0) },
+	{ "body": Color(0.28, 0.76, 0.56, 1.0), "accent": Color(0.86, 1.0, 0.92, 1.0) }
+]
+const SAINT_AVATAR_VARIANTS := [
+	{ "body": Color(0.95, 0.78, 0.28, 1.0), "accent": Color(1.0, 0.97, 0.82, 1.0) },
+	{ "body": Color(0.98, 0.62, 0.24, 1.0), "accent": Color(1.0, 0.94, 0.80, 1.0) },
+	{ "body": Color(0.88, 0.84, 0.40, 1.0), "accent": Color(1.0, 1.0, 0.86, 1.0) }
+]
+const PRIEST_AVATAR_VARIANTS := [
+	{ "body": Color(0.68, 0.42, 0.88, 1.0), "accent": Color(0.95, 0.90, 1.0, 1.0) },
+	{ "body": Color(0.52, 0.36, 0.80, 1.0), "accent": Color(0.88, 0.84, 0.98, 1.0) },
+	{ "body": Color(0.80, 0.48, 0.72, 1.0), "accent": Color(1.0, 0.90, 0.97, 1.0) }
+]
+
 const LOW_STAMINA_RATIO := 0.14
 const ARRIVE_DISTANCE := 18.0
 
@@ -34,6 +54,7 @@ var _bounce_tween: Tween = null
 var _base_sprite_scale: Vector2 = Vector2.ONE
 
 @onready var body_rect: ColorRect = $BodyRect
+@onready var accent_rect: ColorRect = $BodyRect/AccentRect
 @onready var badge_label: Label = $BodyRect/BadgeLabel
 @onready var sprite: Sprite2D = $Sprite
 @onready var name_label: Label = $InfoLabel
@@ -173,6 +194,20 @@ func get_state_name() -> String:
 	return state_machine.current_state_name if state_machine != null else _state_label_text
 
 
+static func get_avatar_palette(p_class_id: String, p_char_id: String) -> Dictionary:
+	var variants: Array = NUN_AVATAR_VARIANTS
+	if p_class_id == "saint":
+		variants = SAINT_AVATAR_VARIANTS
+	elif p_class_id == "priest":
+		variants = PRIEST_AVATAR_VARIANTS
+	var idx := absi(p_char_id.hash()) % variants.size()
+	return variants[idx] as Dictionary
+
+
+func get_avatar_palette_local() -> Dictionary:
+	return CharacterBase.get_avatar_palette(class_id, char_id)
+
+
 func play_action_bounce() -> void:
 	var target: Node = sprite if (sprite != null and sprite.visible) else body_rect
 	if target == null:
@@ -191,7 +226,10 @@ func play_action_bounce() -> void:
 func _apply_visuals() -> void:
 	if body_rect == null:
 		return
-	body_rect.color = CLASS_COLORS.get(class_id, Color(0.5, 0.5, 0.8, 1.0))
+	var palette := CharacterBase.get_avatar_palette(class_id, char_id)
+	body_rect.color = palette.get("body", Color(0.5, 0.5, 0.8, 1.0))
+	if accent_rect != null:
+		accent_rect.color = palette.get("accent", Color(0.95, 0.95, 1.0, 1.0))
 	if badge_label != null:
 		badge_label.text = str(CLASS_BADGES.get(class_id, "?"))
 
