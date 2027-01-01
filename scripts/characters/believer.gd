@@ -46,7 +46,7 @@ var _wander_timer: float = 0.0
 var _attack_timer: float = 0.0
 
 
-func setup(p_zone_id: int, hp_mult: float, reward_mult: float) -> void:
+func setup(p_zone_id: int, hp_mult: float, reward_mult: float, damage_mult: float = 1.0) -> void:
 	zone_id = p_zone_id
 	var cls := DataLoader.get_class_data("believer")
 	var base_hp := float(cls.get("base_hp", 60.0))
@@ -59,7 +59,7 @@ func setup(p_zone_id: int, hp_mult: float, reward_mult: float) -> void:
 	move_speed = float(type_data.get("speed", 62.0))
 	aggro_radius = float(type_data.get("aggro", 210.0))
 	attack_interval = maxf(0.5, float(type_data.get("attack_interval", 1.2)))
-	attack_damage = float(type_data.get("damage", 5.0)) * pow(maxf(0.5, hp_mult), 0.6)
+	attack_damage = float(type_data.get("damage", 5.0)) * pow(maxf(0.5, hp_mult), 0.6) * maxf(0.5, damage_mult)
 	_base_color = type_data.get("body", Color(0.58, 0.22, 0.36, 1.0))
 
 	max_corruption_hp = maxf(10.0, base_hp * hp_mult * float(type_data.get("hp_mult", 1.0)))
