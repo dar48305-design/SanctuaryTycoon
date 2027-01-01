@@ -75,11 +75,20 @@
   - UI: `scenes/ui/collection_popup.tscn` + `scripts/ui/collection_popup.gd` (`CollectionPopup`) dùng chung `TabStrip` + `DragScroll`, mở từ `Thêm ... → Nhiệm vụ & Thánh tích`.
   - Kiểm tra bằng Godot 4.3 headless: smoke-test **41/41 đạt** (dữ liệu 9 thánh tích/3 bộ/3 nhiệm vụ, tiến độ + nhận thưởng + không nhận 2 lần, tiến độ điều phối, hiệu lực thánh tích + thưởng bộ + hệ số thưởng, lưu/tải giữ relics & quests, làm mới theo ngày, AFK cộng tiến độ, popup dựng 3 thẻ nhiệm vụ / 9 thẻ thánh tích, main scene có `CollectionPopup`). Chạy `main.tscn` 240 frame: không lỗi.
 
+- [x] Xuất lại APK debug `build/SanctuaryTycoon.apk` từ bản mới nhất (có Nhiệm vụ ngày + Thánh tích) bằng Godot 4.3.stable headless theo `ANDROID_BUILD.md`:
+  - Toolchain (cài mới trên máy kiểm tra): JDK 17 (Temurin 17.0.21.1), Android SDK 34 (`build-tools;34.0.0`, `platforms;android-34`, `platform-tools`), export template Android 4.3.stable (`android_debug.apk`/`android_release.apk`), debug keystore mới (`~/.local/share/godot/keystores/debug.keystore`, alias `androiddebugkey`). Đã điền `export/android/java_sdk_path` và `export/android/android_sdk_path` trong Editor Settings.
+  - Lệnh: `godot --headless --path . --export-debug "Android" build/SanctuaryTycoon.apk` (có `JAVA_HOME`, `PATH=$JAVA_HOME/bin:$PATH`, `ANDROID_HOME`). Kết quả: `build/SanctuaryTycoon.apk` (~24 MB, đã ký debug).
+  - `apksigner verify`: **Verifies** (v1/v2/v3 đều true, 1 signer).
+  - `aapt2 dump badging`: package `com.personal.sanctuarytycoon`, versionCode `1`, versionName `1.0`, label `Sanctuary Tycoon`, `minSdk 21`, `targetSdk 34`, `native-code: 'arm64-v8a'`, **không có dòng `uses-permission` nào** (offline).
+  - Trong APK có `assets/data/quests.json`, `assets/data/relics.json`, `scripts/ui/collection_popup.gdc`, scene `collection_popup` (đã export). SHA-256: `36727531aa453771db488701ee684d29ba773ee7f7d06a9645b198abecd7a8b8`.
+  - Lưu ý khi build headless: cần `platform-tools` (adb) trong Android SDK, nếu thiếu Godot báo `Missing 'platform-tools' directory!`; và phải có `$JAVA_HOME/bin` trong `PATH`, nếu không `apksigner` không chạy và APK xuất ra bị **unsigned** (có cảnh báo).
+  - Cảnh báo `No project icon specified` vẫn còn (backlog biểu tượng app).
+
 ## Đang làm dở
 - Chưa có.
 
 ## Bước tiếp theo duy nhất
-- Cài `build/SanctuaryTycoon.apk` lên máy Android thật (bật "Cài từ nguồn không rõ") rồi chạy checklist trong `ANDROID_BUILD.md` mục 3, đặc biệt: giật/kéo danh sách bằng ngón tay thật, chạm nhân vật để focus, tai thỏ/thanh trạng thái, âm thanh, đưa app xuống nền rồi mở lại (xem toast AFK), và tua thời gian trong `Thêm → AFK`.
+- Cài `build/SanctuaryTycoon.apk` (bản mới có Nhiệm vụ ngày + Thánh tích) lên máy Android thật (bật "Cài từ nguồn không rõ") rồi chạy checklist trong `ANDROID_BUILD.md` mục 3, thêm: mở `Thêm ... → Nhiệm vụ & Thánh tích` xem 2 tab, nhận thưởng nhiệm vụ, khai mở thánh tích bằng `Cổ vật thánh`; đặc biệt: giật/kéo danh sách bằng ngón tay thật, chạm nhân vật để focus, tai thỏ/thanh trạng thái, âm thanh, đưa app xuống nền rồi mở lại (xem toast AFK), và tua thời gian trong `Thêm → AFK`.
 
 ## Bàn giao nhanh cho Agent kế tiếp
 - **Thứ tự autoload (`project.godot`):** `DataLoader` → `SaveManager` → `GameManager` → `LocalAssetLoader`.
@@ -92,4 +101,5 @@
 - **UI dùng chung:** `TabStrip` (`scripts/ui/tab_strip.gd`) cho mọi menu/popup; `DragScroll` (`scripts/ui/drag_scroll.gd`) cho mọi danh sách cuộn. Thêm popup mới thì gắn 2 script này để giữ thống nhất.
 - **Ẩn glyph không có trong font:** chỉ dùng `•`, `>`, `*`; không dùng `★`, `✓`, `→`.
 - **Đã xác nhận bằng Godot 4.3 headless:** không có lỗi parse/runtime ở luồng chính. Chỉ còn phần kiểm tra trực quan/cảm ứng (VM không có màn hình GUI/Android emulator).
+- **Build APK headless:** xem mục mới nhất ở trên — cần JDK 17 + Android SDK 34 (có `platform-tools`) + export template 4.3.stable + debug keystore; thêm `$JAVA_HOME/bin` vào `PATH` để `apksigner` ký được.
 - **Backlog tùy chọn:** thêm hộp thoại Reset Save, biểu tượng app 192×192, thêm art/SFX riêng vào `local_assets/` (không commit lên Git), tinh chỉnh cân bằng `data/*.json` (EXP/thưởng AFK hiện khá nhanh), plugin pin Android nếu muốn hiển thị % Pin trên thanh thông số.
