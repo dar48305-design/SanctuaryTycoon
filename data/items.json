@@ -84,6 +84,15 @@
         "rest_rate": 8,
         "buff_multiplier": 0.15
       }
+    },
+    {
+      "id": "ancient_relic",
+      "name": "Cổ vật thánh",
+      "type": "special",
+      "rarity": "rare",
+      "sell_value": 400,
+      "description": "Vật phẩm đặc biệt. Dùng cho tính năng mở sau.",
+      "effect": {}
     }
   ]
 }

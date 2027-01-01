@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "classes": {
+    "nun": [
+      {
+        "tier": 1,
+        "level_req": 1,
+        "branches": [
+          { "id": "nun_t1_blade", "name": "Lưỡi thánh", "description": "Tăng sức thanh tẩy.", "effect": { "purify_power_pct": 0.15 } },
+          { "id": "nun_t1_step", "name": "Bước nhẹ", "description": "Tăng tốc di chuyển.", "effect": { "move_speed_pct": 0.15 } },
+          { "id": "nun_t1_guard", "name": "Thân thép", "description": "Tăng máu tối đa.", "effect": { "max_hp_pct": 0.2 } }
+        ]
+      },
+      {
+        "tier": 2,
+        "level_req": 10,
+        "branches": [
+          { "id": "nun_t2_ring", "name": "Vòng thanh tẩy", "description": "Mở rộng vùng đánh.", "effect": { "aoe_radius_flat": 45 } },
+          { "id": "nun_t2_breath", "name": "Hồi nhanh", "description": "Tăng tốc hồi thể lực.", "effect": { "rest_rate_pct": 0.4 } },
+          { "id": "nun_t2_endure", "name": "Bền bỉ", "description": "Tăng thể lực tối đa.", "effect": { "max_stamina_flat": 30 } }
+        ]
+      },
+      {
+        "tier": 3,
+        "level_req": 25,
+        "branches": [
+          { "id": "nun_t3_pure", "name": "Ánh sáng thuần khiết", "description": "Thanh tẩy rất mạnh.", "effect": { "purify_power_pct": 0.3 } },
+          { "id": "nun_t3_hymn", "name": "Thánh ca", "description": "Cân bằng công thủ.", "effect": { "max_hp_pct": 0.25, "move_speed_pct": 0.1 } },
+          { "id": "nun_t3_judge", "name": "Phán quyết", "description": "Vùng đánh rất lớn.", "effect": { "aoe_radius_flat": 70 } }
+        ]
+      }
+    ],
+    "saint": [
+      {
+        "tier": 1,
+        "level_req": 1,
+        "branches": [
+          { "id": "saint_t1_halo", "name": "Hào quang", "description": "Mở rộng vùng đánh.", "effect": { "aoe_radius_flat": 35 } },
+          { "id": "saint_t1_staff", "name": "Gậy thánh", "description": "Tăng sức thanh tẩy.", "effect": { "purify_power_pct": 0.2 } },
+          { "id": "saint_t1_faith", "name": "Niềm tin", "description": "Tăng máu tối đa.", "effect": { "max_hp_pct": 0.25 } }
+        ]
+      },
+      {
+        "tier": 2,
+        "level_req": 10,
+        "branches": [
+          { "id": "saint_t2_wave", "name": "Sóng thánh", "description": "Vùng đánh lớn hơn.", "effect": { "aoe_radius_flat": 60 } },
+          { "id": "saint_t2_bless", "name": "Ban phước", "description": "Hồi thể lực nhanh hơn.", "effect": { "rest_rate_pct": 0.5 } },
+          { "id": "saint_t2_shield", "name": "Khiên sáng", "description": "Tăng mạnh máu tối đa.", "effect": { "max_hp_pct": 0.3 } }
+        ]
+      },
+      {
+        "tier": 3,
+        "level_req": 25,
+        "branches": [
+          { "id": "saint_t3_exorcism", "name": "Trừ tà diện rộng", "description": "Thanh tẩy rất mạnh.", "effect": { "purify_power_pct": 0.35 } },
+          { "id": "saint_t3_guardian", "name": "Thiên thần hộ mệnh", "description": "Tăng thể lực tối đa.", "effect": { "max_stamina_flat": 40 } },
+          { "id": "saint_t3_storm", "name": "Bão thánh quang", "description": "Vùng đánh cực lớn.", "effect": { "aoe_radius_flat": 90 } }
+        ]
+      }
+    ],
+    "priest": [
+      {
+        "tier": 1,
+        "level_req": 1,
+        "branches": [
+          { "id": "priest_t1_teach", "name": "Huấn đạo", "description": "Tăng buff cho bãi.", "effect": { "buff_multiplier_flat": 0.15 } },
+          { "id": "priest_t1_care", "name": "Chăm sóc", "description": "Tăng tốc hồi thể lực.", "effect": { "rest_rate_pct": 0.35 } },
+          { "id": "priest_t1_vigor", "name": "Thể lực dồi dào", "description": "Tăng thể lực tối đa.", "effect": { "max_stamina_flat": 25 } }
+        ]
+      },
+      {
+        "tier": 2,
+        "level_req": 10,
+        "branches": [
+          { "id": "priest_t2_mass", "name": "Thánh lễ", "description": "Tăng mạnh buff cho bãi.", "effect": { "buff_multiplier_flat": 0.25 } },
+          { "id": "priest_t2_infirmary", "name": "Bệnh xá tăng cường", "description": "Hồi thể lực nhanh hơn.", "effect": { "rest_rate_pct": 0.5 } },
+          { "id": "priest_t2_pray", "name": "Kinh nguyện", "description": "Tăng sức thanh tẩy.", "effect": { "purify_power_pct": 0.2 } }
+        ]
+      },
+      {
+        "tier": 3,
+        "level_req": 25,
+        "branches": [
+          { "id": "priest_t3_pastor", "name": "Mục tử", "description": "Buff rất mạnh cho bãi.", "effect": { "buff_multiplier_flat": 0.4 } },
+          { "id": "priest_t3_revive", "name": "Hồi sinh", "description": "Tăng mạnh máu tối đa.", "effect": { "max_hp_pct": 0.4 } },
+          { "id": "priest_t3_collective", "name": "Sức mạnh tập thể", "description": "Tăng thanh tẩy và thể lực.", "effect": { "purify_power_pct": 0.3, "max_stamina_flat": 30 } }
+        ]
+      }
+    ]
+  }
+}
