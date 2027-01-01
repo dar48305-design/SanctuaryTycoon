@@ -179,12 +179,10 @@ func _on_characters_changed(_chars: Array) -> void:
 
 
 func assign_character_zone(char_id: String, zone_id: int) -> bool:
+	# GameManager emits characters_changed, so sync_roster() applies the new zone to the node once.
 	var ok := GameManager.assign_character_zone(char_id, zone_id)
 	if not ok:
 		return false
-	var node := get_character_node(char_id)
-	if node != null:
-		node.on_zone_assigned(zone_id)
 	GameManager.save_game()
 	return true
 
