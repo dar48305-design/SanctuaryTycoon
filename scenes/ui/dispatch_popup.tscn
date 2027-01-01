@@ -1,6 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/dispatch_popup.gd" id="1_dispatch"]
+[ext_resource type="Script" path="res://scripts/ui/tab_strip.gd" id="2_tabs"]
+[ext_resource type="Script" path="res://scripts/ui/drag_scroll.gd" id="3_scroll"]
 
 [node name="DispatchPopup" type="Control"]
 visible = false
@@ -27,9 +29,9 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 28.0
-offset_top = 180.0
+offset_top = 150.0
 offset_right = -28.0
-offset_bottom = -140.0
+offset_bottom = -40.0
 grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.14, 0.16, 0.22, 1)
@@ -41,14 +43,14 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 22
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 22
-theme_override_constants/margin_bottom = 20
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 16
 
 [node name="VBox" type="VBoxContainer" parent="Panel/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 12
 
 [node name="HeaderRow" type="HBoxContainer" parent="Panel/Margin/VBox"]
 layout_mode = 2
@@ -57,20 +59,28 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.95, 0.85, 0.45, 1)
-theme_override_font_sizes/font_size = 32
+theme_override_font_sizes/font_size = 30
 text = "Điều phối nhân vật"
 
 [node name="BtnClose" type="Button" parent="Panel/Margin/VBox/HeaderRow"]
-custom_minimum_size = Vector2(120, 68)
+custom_minimum_size = Vector2(110, 60)
 layout_mode = 2
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 24
 text = "Đóng"
+
+[node name="Tabs" type="HBoxContainer" parent="Panel/Margin/VBox"]
+layout_mode = 2
+script = ExtResource("2_tabs")
 
 [node name="Scroll" type="ScrollContainer" parent="Panel/Margin/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
+script = ExtResource("3_scroll")
 
-[node name="CharacterList" type="VBoxContainer" parent="Panel/Margin/VBox/Scroll"]
+[node name="CharacterGrid" type="GridContainer" parent="Panel/Margin/VBox/Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 14
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 12
+columns = 2
