@@ -58,6 +58,10 @@ func show_loot_summary(summary: String) -> void:
 		loot_label.text = "Vừa nhặt: %s" % summary
 
 
+func get_arena_rect() -> Rect2:
+	return arena_bg.get_global_rect()
+
+
 func get_actor_layer() -> Node2D:
 	return actor_layer
 
