@@ -82,8 +82,13 @@ func _update_recruit_btn(btn: Button, class_id: String) -> void:
 
 
 func _try_upgrade(building: String, display_name: String) -> void:
+	var unlocked_before: Array = GameManager.unlocked_zones.duplicate()
 	if GameManager.upgrade_church(building):
-		toast_requested.emit("Đã nâng cấp %s lên Lv.%d" % [display_name, GameManager.get_church_level(building)])
+		var message := "Đã nâng cấp %s lên Lv.%d" % [display_name, GameManager.get_church_level(building)]
+		for zid in GameManager.unlocked_zones:
+			if not unlocked_before.has(zid):
+				message += " • Mở khóa Bãi %d!" % int(zid)
+		toast_requested.emit(message)
 	else:
 		toast_requested.emit("Không đủ tài nguyên nâng cấp %s" % display_name)
 
