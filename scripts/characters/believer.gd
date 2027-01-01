@@ -31,6 +31,8 @@ var aggro_radius: float = 210.0
 var attack_damage: float = 5.0
 var attack_interval: float = 1.2
 var is_chasing: bool = false
+var is_boss: bool = false
+var boss_name: String = ""
 
 @onready var body_rect: ColorRect = $BodyRect
 @onready var accent_rect: ColorRect = $BodyRect/AccentRect
@@ -48,6 +50,8 @@ var _attack_timer: float = 0.0
 
 func setup(p_zone_id: int, hp_mult: float, reward_mult: float, damage_mult: float = 1.0) -> void:
 	zone_id = p_zone_id
+	is_boss = false
+	boss_name = ""
 	var cls := DataLoader.get_class_data("believer")
 	var base_hp := float(cls.get("base_hp", 60.0))
 
@@ -77,6 +81,61 @@ func setup(p_zone_id: int, hp_mult: float, reward_mult: float, damage_mult: floa
 	_apply_local_sprite()
 	_update_visuals()
 	_apply_type_look(type_data)
+
+
+## Field Boss: a big, tough version of the zone monster with large rewards.
+func setup_boss(p_zone_id: int, boss_data: Dictionary, hp_mult: float, reward_mult: float, damage_mult: float = 1.0) -> void:
+	zone_id = p_zone_id
+	is_boss = true
+	var cls := DataLoader.get_class_data("believer")
+	var base_hp := float(cls.get("base_hp", 60.0))
+	boss_name = str(boss_data.get("name", "Trùm hiện trường"))
+	type_index = -1
+	type_label = boss_name
+	move_speed = float(boss_data.get("speed", 54.0))
+	aggro_radius = float(boss_data.get("aggro", 400.0))
+	attack_interval = maxf(0.5, float(boss_data.get("attack_interval", 1.4)))
+	var zone_data := DataLoader.get_zone_data(p_zone_id)
+	attack_damage = float(zone_data.get("monster_damage", 10.0)) * pow(maxf(0.5, hp_mult), 0.6) * maxf(0.5, damage_mult) * float(boss_data.get("damage_mult", 1.5))
+	_base_color = _array_to_color(boss_data.get("body", [0.44, 0.12, 0.20]), Color(0.44, 0.12, 0.20, 1.0))
+
+	var boss_hp_mult := maxf(1.0, float(boss_data.get("hp_mult", 8.0)))
+	max_corruption_hp = maxf(10.0, base_hp * hp_mult * boss_hp_mult)
+	corruption_hp = max_corruption_hp
+	var total_reward_mult := reward_mult * float(boss_data.get("reward_mult", 8.0))
+	reward_gold = int(round(float(cls.get("reward_gold", 15)) * total_reward_mult))
+	reward_faith = int(round(float(cls.get("reward_faith", 8)) * total_reward_mult))
+	reward_materials = maxi(1, int(round(float(cls.get("reward_materials", 1.0)) * total_reward_mult)))
+	exp_reward = maxi(1, int(round(float(cls.get("reward_exp", 12)) * reward_mult * float(boss_data.get("exp_mult", 10.0)))))
+	is_purified = false
+	is_chasing = false
+	_attack_timer = 0.4
+	_wander_target = position
+	_wander_timer = 0.0
+	_apply_local_sprite()
+	_apply_boss_look(boss_data)
+	_update_visuals()
+
+
+func _apply_boss_look(boss_data: Dictionary) -> void:
+	if badge_label != null:
+		badge_label.text = str(boss_data.get("badge", "V"))
+	if accent_rect != null:
+		accent_rect.color = _array_to_color(boss_data.get("accent", [0.95, 0.38, 0.38]), Color(0.95, 0.38, 0.38, 1.0))
+	# Boss is drawn bigger and stands out with a golden outline box.
+	scale = Vector2(1.45, 1.45)
+	if body_rect != null:
+		body_rect.custom_minimum_size = Vector2(64.0, 64.0)
+	if status_label != null:
+		status_label.add_theme_font_size_override("font_size", 24)
+		status_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.35, 1.0))
+
+
+func _array_to_color(raw: Variant, fallback: Color) -> Color:
+	if typeof(raw) == TYPE_ARRAY and (raw as Array).size() >= 3:
+		var a: Array = raw
+		return Color(float(a[0]), float(a[1]), float(a[2]), 1.0)
+	return fallback
 
 
 func _apply_type_look(type_data: Dictionary) -> void:
@@ -186,7 +245,12 @@ func _update_visuals() -> void:
 		var ratio := corruption_hp / maxf(1.0, max_corruption_hp)
 		sprite.modulate = Color(0.85, 0.6, 0.72, 1.0).lerp(Color(1.0, 0.96, 0.75, 1.0), 1.0 - ratio)
 	if status_label != null:
-		status_label.text = "Đã tịnh" if is_purified else ("Đuổi theo" if is_chasing else type_label)
+		if is_purified:
+			status_label.text = "Đã tịnh"
+		elif is_boss:
+			status_label.text = "TRÙM: %s" % boss_name
+		else:
+			status_label.text = "Đuổi theo" if is_chasing else type_label
 
 
 func _flash_hit() -> void:
