@@ -15,6 +15,16 @@ const CLASS_BADGES := {
 	"priest": "P"
 }
 
+const STATE_LABELS_VN := {
+	"IDLE": "Chờ",
+	"MOVE_TO_ZONE": "Ra bãi",
+	"CHASE_ATTACK": "Chiến đấu",
+	"COLLECT_LOOT": "Nhặt đồ",
+	"RETURN_TO_CHURCH": "Về nhà thờ",
+	"REST": "Nghỉ",
+	"FLEE": "Bỏ chạy"
+}
+
 # Multiple placeholder avatars per class: each character id gets a stable palette (body + veil).
 const NUN_AVATAR_VARIANTS := [
 	{ "body": Color(0.32, 0.56, 0.92, 1.0), "accent": Color(0.86, 0.92, 1.0, 1.0) },
@@ -36,11 +46,13 @@ const PRIEST_AVATAR_VARIANTS := [
 ]
 
 const LOW_STAMINA_RATIO := 0.14
+const LOW_HP_RATIO := 0.35
 const ARRIVE_DISTANCE := 18.0
 
 var char_id: String = ""
 var class_id: String = "nun"
 var level: int = 1
+var star: int = 1
 var assigned_zone: int = 0
 var active_area: int = 0
 var stamina: float = 100.0
@@ -48,9 +60,11 @@ var hp: float = 100.0
 var target_believer: BelieverEntity = null
 var pending_loot: Array = []
 var world: Node = null
+var is_focused: bool = false
 
 var _state_label_text: String = "IDLE"
 var _bounce_tween: Tween = null
+var _focus_tween: Tween = null
 var _base_sprite_scale: Vector2 = Vector2.ONE
 
 @onready var body_rect: ColorRect = $BodyRect
@@ -60,6 +74,7 @@ var _base_sprite_scale: Vector2 = Vector2.ONE
 @onready var name_label: Label = $InfoLabel
 @onready var hp_bar: ProgressBar = $HpBar
 @onready var stamina_bar: ProgressBar = $StaminaBar
+@onready var focus_ring: ReferenceRect = $FocusRing
 @onready var state_machine: StateMachine = $StateMachine
 
 
@@ -80,12 +95,14 @@ func sync_from_save() -> void:
 		return
 	class_id = str(entry.get("class", "nun"))
 	level = maxi(1, int(entry.get("level", 1)))
+	star = maxi(1, int(entry.get("star", 1)))
 	assigned_zone = int(entry.get("current_zone", 0))
 	var eff := get_effective_stats()
 	var max_stam := float(eff.get("max_stamina", 100.0))
 	var max_hp := float(eff.get("max_hp", 100.0))
 	stamina = clampf(float(entry.get("stamina", max_stam)), 0.0, max_stam)
-	if hp <= 0.0 or hp > max_hp:
+	hp = clampf(float(entry.get("hp", max_hp)), 0.0, max_hp)
+	if hp <= 0.0:
 		hp = max_hp
 	_apply_visuals()
 	_update_bars()
@@ -99,13 +116,13 @@ func on_zone_assigned(new_zone: int) -> void:
 	if assigned_zone == 0:
 		if active_area != 0:
 			state_machine.transition_to("RETURN_TO_CHURCH")
-		elif stamina < get_max_stamina() * 0.98:
+		elif stamina < get_max_stamina() * 0.98 or get_hp_ratio() < 0.9:
 			state_machine.transition_to("REST")
 		else:
 			state_machine.transition_to("IDLE")
 	else:
-		# Allow immediate dispatch when stamina >= 25%; otherwise finish resting first.
-		if get_stamina_ratio() >= 0.25:
+		# Allow immediate dispatch when stamina >= 25% and HP is safe; otherwise finish resting first.
+		if get_stamina_ratio() >= 0.25 and not is_hp_low():
 			state_machine.transition_to("MOVE_TO_ZONE")
 
 
@@ -132,8 +149,16 @@ func get_stamina_ratio() -> float:
 	return stamina / get_max_stamina()
 
 
+func get_hp_ratio() -> float:
+	return hp / get_max_hp()
+
+
 func is_stamina_low() -> bool:
 	return get_stamina_ratio() <= LOW_STAMINA_RATIO
+
+
+func is_hp_low() -> bool:
+	return get_hp_ratio() <= LOW_HP_RATIO
 
 
 func get_purify_range() -> float:
@@ -182,12 +207,44 @@ func restore_stamina(amount: float) -> void:
 
 func restore_hp(amount: float) -> void:
 	hp = minf(get_max_hp(), hp + amount)
+	GameManager.set_character_hp(char_id, hp)
 	_update_bars()
+
+
+## Called by a monster attack. HP never drops to 0: at very low HP the character flees.
+func take_damage(amount: float) -> void:
+	if amount <= 0.0 or active_area == 0:
+		return
+	hp = maxf(1.0, hp - amount)
+	GameManager.set_character_hp(char_id, hp)
+	_update_bars()
+	_flash_hit()
+
+
+func set_focused(focused: bool) -> void:
+	is_focused = focused
+	if focus_ring == null:
+		return
+	focus_ring.visible = focused
+	if _focus_tween != null and _focus_tween.is_valid():
+		_focus_tween.kill()
+	_focus_tween = null
+	if focused:
+		_focus_tween = create_tween().set_loops()
+		_focus_tween.tween_property(focus_ring, "modulate:a", 0.35, 0.5)
+		_focus_tween.tween_property(focus_ring, "modulate:a", 1.0, 0.5)
+	else:
+		focus_ring.modulate.a = 1.0
 
 
 func set_state_display(state_name: String) -> void:
 	_state_label_text = state_name
 	_update_info_label()
+
+
+func get_state_label_vn() -> String:
+	var key := get_state_name()
+	return str(STATE_LABELS_VN.get(key, key))
 
 
 func get_state_name() -> String:
@@ -223,6 +280,12 @@ func play_action_bounce() -> void:
 	_bounce_tween.tween_property(target, "scale", base_scale, 0.18)
 
 
+func _flash_hit() -> void:
+	var tween := create_tween()
+	tween.tween_property(self, "modulate", Color(1.0, 0.45, 0.45, 1.0), 0.08)
+	tween.tween_property(self, "modulate", Color.WHITE, 0.16)
+
+
 func _apply_visuals() -> void:
 	if body_rect == null:
 		return
@@ -255,7 +318,8 @@ func _update_info_label() -> void:
 		return
 	var cls_data := DataLoader.get_class_data(class_id)
 	var cls_name := str(cls_data.get("name", class_id.capitalize()))
-	name_label.text = "%s Lv.%d\n%s" % [cls_name, level, _state_label_text]
+	var star_text := "*".repeat(clampi(star, 1, 7))
+	name_label.text = "%s Lv.%d %s\n%s" % [cls_name, level, star_text, get_state_label_vn()]
 
 
 func _update_bars() -> void:
