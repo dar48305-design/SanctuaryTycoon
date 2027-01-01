@@ -8,11 +8,16 @@ const CLASSES_PATH := "res://data/classes.json"
 const ZONES_PATH := "res://data/zones.json"
 const ITEMS_PATH := "res://data/items.json"
 const SKILLS_PATH := "res://data/skills.json"
+const RELICS_PATH := "res://data/relics.json"
+const QUESTS_PATH := "res://data/quests.json"
 
 var classes: Dictionary = {}
 var zones: Dictionary = {}
 var items: Dictionary = {}
 var skills: Dictionary = {}
+var relics: Dictionary = {}
+var relic_sets: Dictionary = {}
+var quests: Dictionary = {}
 var is_loaded: bool = false
 
 
@@ -25,13 +30,18 @@ func load_all() -> bool:
 	zones.clear()
 	items.clear()
 	skills.clear()
+	relics.clear()
+	relic_sets.clear()
+	quests.clear()
 
 	var ok_classes := _load_string_indexed(CLASSES_PATH, "classes", classes)
 	var ok_zones := _load_int_indexed(ZONES_PATH, "zones", zones)
 	var ok_items := _load_string_indexed(ITEMS_PATH, "items", items)
 	var ok_skills := _load_skills(SKILLS_PATH)
+	var ok_relics := _load_relics(RELICS_PATH)
+	var ok_quests := _load_string_indexed(QUESTS_PATH, "quests", quests)
 
-	is_loaded = ok_classes and ok_zones and ok_items and ok_skills
+	is_loaded = ok_classes and ok_zones and ok_items and ok_skills and ok_relics and ok_quests
 	if is_loaded:
 		data_loaded.emit()
 	return is_loaded
@@ -55,6 +65,22 @@ func get_all_zones() -> Dictionary:
 
 func get_item_data(item_id: String) -> Dictionary:
 	return items.get(item_id, {})
+
+
+func get_relic_data(relic_id: String) -> Dictionary:
+	return relics.get(relic_id, {})
+
+
+func get_all_relics() -> Dictionary:
+	return relics
+
+
+func get_relic_set_data(set_id: String) -> Dictionary:
+	return relic_sets.get(set_id, {})
+
+
+func get_all_quests() -> Dictionary:
+	return quests
 
 
 func get_all_items() -> Dictionary:
@@ -150,6 +176,18 @@ func _load_int_indexed(path: String, list_key: String, target: Dictionary) -> bo
 		if typeof(entry) == TYPE_DICTIONARY and entry.has("id"):
 			var entry_id := int(entry["id"])
 			target[entry_id] = entry
+	return true
+
+
+func _load_relics(path: String) -> bool:
+	if not _load_string_indexed(path, "relics", relics):
+		return false
+	var root := _read_json_dict(path)
+	var raw_sets: Variant = root.get("sets", [])
+	if typeof(raw_sets) == TYPE_ARRAY:
+		for entry in (raw_sets as Array):
+			if typeof(entry) == TYPE_DICTIONARY and entry.has("id"):
+				relic_sets[str(entry["id"])] = entry
 	return true
 
 
