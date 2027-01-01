@@ -4,7 +4,7 @@
 [ext_resource type="Script" path="res://scripts/characters/state_machine.gd" id="2_sm"]
 [ext_resource type="Script" path="res://scripts/characters/state_idle.gd" id="3_idle"]
 [ext_resource type="Script" path="res://scripts/characters/state_move_to_zone.gd" id="4_move"]
-[ext_resource type="Script" path="res://scripts/characters/state_purify.gd" id="5_purify"]
+[ext_resource type="Script" path="res://scripts/characters/state_chase_attack.gd" id="5_chase"]
 [ext_resource type="Script" path="res://scripts/characters/state_collect_loot.gd" id="6_loot"]
 [ext_resource type="Script" path="res://scripts/characters/state_return_to_church.gd" id="7_return"]
 [ext_resource type="Script" path="res://scripts/characters/state_rest.gd" id="8_rest"]
@@ -38,14 +38,23 @@ offset_bottom = 36.0
 pivot_offset = Vector2(36, 36)
 color = Color(0.32, 0.56, 0.92, 1)
 
+[node name="AccentRect" type="ColorRect" parent="BodyRect"]
+layout_mode = 0
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 72.0
+offset_bottom = 18.0
+color = Color(0.86, 0.92, 1, 1)
+
 [node name="BadgeLabel" type="Label" parent="BodyRect"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_top = 18.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_font_sizes/font_size = 34
+theme_override_font_sizes/font_size = 30
 text = "N"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -71,8 +80,8 @@ script = ExtResource("3_idle")
 [node name="MOVE_TO_ZONE" type="Node" parent="StateMachine"]
 script = ExtResource("4_move")
 
-[node name="PURIFY" type="Node" parent="StateMachine"]
-script = ExtResource("5_purify")
+[node name="CHASE_ATTACK" type="Node" parent="StateMachine"]
+script = ExtResource("5_chase")
 
 [node name="COLLECT_LOOT" type="Node" parent="StateMachine"]
 script = ExtResource("6_loot")

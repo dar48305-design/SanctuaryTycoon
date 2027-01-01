@@ -2,8 +2,6 @@ extends VBoxContainer
 
 ## Shared parameterized Zone view driven by zone_id (1, 2, 3) from res://data/zones.json.
 
-signal dispatch_requested(zone_id: int)
-
 const TIER_COLORS := {
 	"low": Color(0.22, 0.42, 0.30, 1.0),
 	"medium": Color(0.50, 0.32, 0.16, 1.0),
@@ -20,11 +18,9 @@ const TIER_COLORS := {
 @onready var believer_layer: Node2D = $ArenaBox/BelieverLayer
 @onready var actor_layer: Node2D = $ArenaBox/ActorLayer
 @onready var loot_label: Label = $FooterRow/LootLabel
-@onready var btn_dispatch: Button = $FooterRow/BtnDispatch
 
 
 func _ready() -> void:
-	btn_dispatch.pressed.connect(func() -> void: dispatch_requested.emit(zone_id))
 	configure(zone_id)
 
 
