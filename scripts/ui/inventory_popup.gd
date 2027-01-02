@@ -9,13 +9,14 @@ const CATEGORIES := [
 	{ "id": "equipment", "label": "Trang bị", "type": "equipment", "empty": "Chưa có trang bị nào." },
 	{ "id": "consumable", "label": "Thuốc", "type": "consumable", "empty": "Chưa có thuốc nào." },
 	{ "id": "material", "label": "Thu thập", "type": "material", "empty": "Chưa có nguyên liệu nào." },
-	{ "id": "special", "label": "Đặc biệt", "type": "special", "empty": "Chưa có vật phẩm đặc biệt.\nMục này sẽ mở thêm ở bản sau." }
+	{ "id": "special", "label": "Đặc biệt", "type": "special", "empty": "Chưa có vật phẩm đặc biệt." }
 ]
 
 var _inventory_manager: InventoryManager = null
 var _zone_manager: ZoneManager = null
 var _selected_char_id: String = ""
 var _active_category: String = "equipment"
+var _armed_sell: Dictionary = {}
 
 @onready var btn_close: Button = $Panel/Margin/VBox/HeaderRow/BtnClose
 @onready var char_selector: OptionButton = $Panel/Margin/VBox/TargetRow/CharOption
@@ -100,6 +101,7 @@ func _on_char_selected(index: int) -> void:
 
 
 func refresh() -> void:
+	_armed_sell.clear()
 	_refresh_equipped()
 	if item_list == null:
 		return
@@ -289,9 +291,16 @@ func _build_item_row(item_id: String, qty: int) -> Control:
 	btn_sell_one.add_theme_font_size_override("font_size", 20)
 	btn_sell_one.text = "Bán 1 (+%dV)" % sell_value
 	btn_sell_one.pressed.connect(func() -> void:
-		if _inventory_manager != null:
-			_inventory_manager.sell_item(item_id, 1)
-			refresh()
+		if _inventory_manager == null:
+			return
+		# Special items (e.g. Cổ vật thánh) need a second tap to confirm.
+		if item_type == "special" and not _armed_sell.has(item_id):
+			_armed_sell[item_id] = true
+			btn_sell_one.text = "Bấm lại để bán!"
+			return
+		_armed_sell.erase(item_id)
+		_inventory_manager.sell_item(item_id, 1)
+		refresh()
 	)
 	btn_row.add_child(btn_sell_one)
 
@@ -302,9 +311,16 @@ func _build_item_row(item_id: String, qty: int) -> Control:
 		btn_sell_all.add_theme_font_size_override("font_size", 20)
 		btn_sell_all.text = "Bán hết (+%dV)" % (sell_value * qty)
 		btn_sell_all.pressed.connect(func() -> void:
-			if _inventory_manager != null:
-				_inventory_manager.sell_item(item_id, qty)
-				refresh()
+			if _inventory_manager == null:
+				return
+			var all_key := item_id + "_all"
+			if item_type == "special" and not _armed_sell.has(all_key):
+				_armed_sell[all_key] = true
+				btn_sell_all.text = "Bấm lại để bán hết!"
+				return
+			_armed_sell.erase(all_key)
+			_inventory_manager.sell_item(item_id, qty)
+			refresh()
 		)
 		btn_row.add_child(btn_sell_all)
 

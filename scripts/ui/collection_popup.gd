@@ -219,9 +219,13 @@ func _build_relic_card(relic_id: String, relic: Dictionary) -> Control:
 		btn.text = "Đã sở hữu"
 		btn.disabled = true
 	else:
+		var cost_item := str(relic.get("cost_item", "ancient_relic"))
 		var cost := maxi(1, int(relic.get("cost", 1)))
-		var has_item := GameManager.get_item_count("ancient_relic") >= cost
-		btn.text = "Khai mở (%d Cổ vật)" % cost
+		var has_item := GameManager.get_item_count(cost_item) >= cost
+		var cost_name := str(DataLoader.get_item_data(cost_item).get("name", cost_item))
+		btn.custom_minimum_size = Vector2(220.0, 58.0)
+		btn.add_theme_font_size_override("font_size", 17)
+		btn.text = "Khai mở (%d %s)" % [cost, cost_name]
 		btn.disabled = not has_item
 	btn.pressed.connect(func() -> void: _on_unlock(relic_id, str(relic.get("name", relic_id))))
 	row.add_child(btn)
