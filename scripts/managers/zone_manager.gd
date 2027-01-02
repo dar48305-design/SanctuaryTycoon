@@ -5,6 +5,8 @@ extends Node
 
 signal loot_collected(zone_id: int, summary: String)
 signal zone_stats_updated(zone_id: int, stats: Dictionary)
+signal field_boss_spawned(zone_id: int, boss_name: String)
+signal field_boss_defeated(zone_id: int, boss_name: String, summary: String)
 
 const CHARACTER_SCENE := preload("res://scenes/characters/character.tscn")
 const BELIEVER_SCENE := preload("res://scenes/characters/believer.tscn")
@@ -24,6 +26,7 @@ var _zone_loot_layers: Dictionary = {}
 
 var _spawners: Dictionary = {}
 var _believers_by_zone: Dictionary = { 1: [], 2: [], 3: [] }
+var _boss_by_zone: Dictionary = {}
 var _characters_by_id: Dictionary = {}
 var _is_initialized: bool = false
 
@@ -153,7 +156,66 @@ func _prune_believers(zone_id: int) -> void:
 			changed = true
 	if changed:
 		_believers_by_zone[zone_id] = kept
+		var boss: Variant = _boss_by_zone.get(zone_id, null)
+		if boss != null and (not is_instance_valid(boss) or (boss as BelieverEntity).is_purified):
+			_boss_by_zone.erase(zone_id)
 		_emit_zone_stats(zone_id)
+
+
+# --- Field Boss ---------------------------------------------------------------
+
+func has_active_boss(zone_id: int) -> bool:
+	var boss: Variant = _boss_by_zone.get(zone_id, null)
+	return boss != null and is_instance_valid(boss) and not (boss as BelieverEntity).is_purified
+
+
+func _spawn_field_boss(zone_id: int) -> void:
+	if has_active_boss(zone_id):
+		return
+	var boss_data := DataLoader.get_field_boss_data(zone_id)
+	if boss_data.is_empty():
+		return
+	var layer: Node2D = _zone_believer_layers.get(zone_id, null)
+	if layer == null:
+		return
+	var boss := BELIEVER_SCENE.instantiate() as BelieverEntity
+	if boss == null:
+		return
+	layer.add_child(boss)
+	boss.position = Vector2(ARENA_WIDTH * 0.5, ARENA_HEIGHT * 0.45)
+	var mods := GameManager.get_zone_modifiers(zone_id)
+	boss.setup_boss(
+		zone_id,
+		boss_data,
+		float(mods.get("hp_mult", 1.0)),
+		float(mods.get("reward_mult", 1.0)),
+		float(mods.get("monster_damage_mult", 1.0))
+	)
+	var list: Array = _believers_by_zone.get(zone_id, [])
+	list.append(boss)
+	_believers_by_zone[zone_id] = list
+	_boss_by_zone[zone_id] = boss
+	_spawn_floating_text(zone_id, boss.position, "TRÙM XUẤT HIỆN!")
+	field_boss_spawned.emit(zone_id, str(boss_data.get("name", "Trùm")))
+	_emit_zone_stats(zone_id)
+
+
+## Called after a normal monster is purified. Spawns the boss when the kill goal is reached.
+func _on_normal_kill(zone_id: int) -> void:
+	var boss_data := DataLoader.get_field_boss_data(zone_id)
+	if boss_data.is_empty():
+		return
+	var kills := GameManager.add_field_boss_kill(zone_id, 1)
+	var need := maxi(1, int(boss_data.get("spawn_kills", 15)))
+	if kills >= need and not has_active_boss(zone_id):
+		_spawn_field_boss(zone_id)
+
+
+func _on_field_boss_defeated(zone_id: int, boss: BelieverEntity) -> void:
+	var summary := "+%dV +%dTN" % [boss.reward_gold, boss.reward_faith]
+	GameManager.reset_field_boss_kills(zone_id)
+	_boss_by_zone.erase(zone_id)
+	field_boss_defeated.emit(zone_id, boss.boss_name, summary)
 
 
 func sync_roster() -> void:
@@ -295,11 +357,19 @@ func apply_purify_pulse(
 			var spawner: WaveSpawner = _spawners.get(zone_id, null)
 			if spawner != null:
 				spawner.register_purified()
-			_queue_loot_drop(character, zone_id, believer)
+			var was_boss := believer.is_boss
+			if was_boss:
+				_queue_boss_loot_drop(character, zone_id, believer)
+			else:
+				_queue_loot_drop(character, zone_id, believer)
 			if exp_gain > 0:
 				GameManager.add_character_exp(character.char_id, float(exp_gain))
 				character.sync_from_save()
 				_spawn_floating_text(zone_id, believer_pos, "+%d EXP" % exp_gain)
+			if was_boss:
+				_on_field_boss_defeated(zone_id, believer)
+			else:
+				_on_normal_kill(zone_id)
 
 	if purified_count > 0:
 		GameManager.add_quest_progress("purify", purified_count)
@@ -335,6 +405,22 @@ func _queue_loot_drop(character: CharacterBase, zone_id: int, believer: Believer
 	if inventory_manager != null:
 		dropped_items = inventory_manager.roll_zone_loot(zone_id)
 
+	var marker := _create_loot_marker(zone_id, believer.position)
+	var packet := {
+		"position": believer.position,
+		"gold": believer.reward_gold,
+		"faith": believer.reward_faith,
+		"materials": believer.reward_materials,
+		"items": dropped_items,
+		"marker": marker
+	}
+	character.pending_loot.append(packet)
+
+
+func _queue_boss_loot_drop(character: CharacterBase, zone_id: int, believer: BelieverEntity) -> void:
+	var dropped_items: Array = []
+	if inventory_manager != null:
+		dropped_items = inventory_manager.roll_boss_loot(zone_id)
 	var marker := _create_loot_marker(zone_id, believer.position)
 	var packet := {
 		"position": believer.position,
@@ -456,7 +542,11 @@ func get_zone_stats(zone_id: int) -> Dictionary:
 		"characters": char_count,
 		"max_believers": spawner.max_believers if spawner != null else 0,
 		"difficulty": GameManager.get_zone_difficulty(zone_id),
-		"density": GameManager.get_zone_density(zone_id)
+		"density": GameManager.get_zone_density(zone_id),
+		"boss_active": has_active_boss(zone_id),
+		"boss_name": str(DataLoader.get_field_boss_data(zone_id).get("name", "")),
+		"boss_kills": GameManager.get_field_boss_kills(zone_id),
+		"boss_kills_needed": maxi(1, int(DataLoader.get_field_boss_data(zone_id).get("spawn_kills", 15)))
 	}
 
 
