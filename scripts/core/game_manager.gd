@@ -750,7 +750,8 @@ func _default_meta() -> Dictionary:
 		"auto_dispatch": false,
 		"relics": [],
 		"quests": { "day": _today_index(), "progress": {}, "claimed": [] },
-		"zone_settings": {}
+		"zone_settings": {},
+		"field_boss_kills": {}
 	}
 
 
@@ -807,7 +808,49 @@ func _normalize_meta(raw: Variant) -> Dictionary:
 				setting["density"] = dens_id
 			zone_settings[str(zid)] = setting
 	out["zone_settings"] = zone_settings
+	var boss_kills: Dictionary = {}
+	var raw_boss: Variant = raw_dict.get("field_boss_kills", {})
+	if typeof(raw_boss) == TYPE_DICTIONARY:
+		for bkey in (raw_boss as Dictionary).keys():
+			var bzid := int(str(bkey))
+			if bzid >= 1 and bzid <= 3:
+				boss_kills[str(bzid)] = maxi(0, int((raw_boss as Dictionary)[bkey]))
+	out["field_boss_kills"] = boss_kills
 	return out
+
+
+# --- Field Boss (Evil Hunter Tycoon style): kill N monsters -> boss appears -----
+
+func get_field_boss_kills(zone_id: int) -> int:
+	var raw: Variant = meta.get("field_boss_kills", {})
+	if typeof(raw) != TYPE_DICTIONARY:
+		return 0
+	return maxi(0, int((raw as Dictionary).get(str(zone_id), 0)))
+
+
+## Adds kills in a zone. Returns the new kill count.
+func add_field_boss_kill(zone_id: int, amount: int = 1) -> int:
+	if amount <= 0:
+		return get_field_boss_kills(zone_id)
+	var all: Dictionary = {}
+	var raw: Variant = meta.get("field_boss_kills", {})
+	if typeof(raw) == TYPE_DICTIONARY:
+		all = (raw as Dictionary).duplicate(true)
+	var new_count := get_field_boss_kills(zone_id) + amount
+	all[str(zone_id)] = new_count
+	meta["field_boss_kills"] = all
+	mark_dirty()
+	return new_count
+
+
+func reset_field_boss_kills(zone_id: int) -> void:
+	var all: Dictionary = {}
+	var raw: Variant = meta.get("field_boss_kills", {})
+	if typeof(raw) == TYPE_DICTIONARY:
+		all = (raw as Dictionary).duplicate(true)
+	all[str(zone_id)] = 0
+	meta["field_boss_kills"] = all
+	mark_dirty()
 
 
 func _refresh_daily_quests() -> void:
