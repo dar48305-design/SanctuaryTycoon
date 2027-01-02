@@ -30,7 +30,7 @@ func update(delta: float) -> void:
 	if assigned == 0:
 		if character.active_area != 0:
 			request_transition("RETURN_TO_CHURCH")
-		elif character.stamina < max_stam * 0.98:
+		elif character.stamina < max_stam * 0.98 or character.get_hp_ratio() < 0.9:
 			request_transition("REST")
 		return
 

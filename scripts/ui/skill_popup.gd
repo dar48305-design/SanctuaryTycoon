@@ -169,7 +169,7 @@ func _build_branch_card(entry: Dictionary, branch: Dictionary, current_branch: S
 		btn.text = "Đang dùng"
 		btn.disabled = true
 	else:
-		btn.text = "Học (1 điểm)"
+		btn.text = "Đổi nhánh (1 điểm)" if not current_branch.is_empty() else "Học (1 điểm)"
 		btn.disabled = not req_ok or points < 1
 	btn.pressed.connect(func() -> void: _on_learn(branch_id, str(branch.get("name", branch_id))))
 	row.add_child(btn)
