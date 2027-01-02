@@ -46,6 +46,7 @@ var _base_color: Color = Color(0.58, 0.22, 0.36, 1.0)
 var _wander_target: Vector2 = Vector2.ZERO
 var _wander_timer: float = 0.0
 var _attack_timer: float = 0.0
+var _flash_tween: Tween = null
 
 
 func setup(p_zone_id: int, hp_mult: float, reward_mult: float, damage_mult: float = 1.0) -> void:
@@ -122,10 +123,8 @@ func _apply_boss_look(boss_data: Dictionary) -> void:
 		badge_label.text = str(boss_data.get("badge", "V"))
 	if accent_rect != null:
 		accent_rect.color = _array_to_color(boss_data.get("accent", [0.95, 0.38, 0.38]), Color(0.95, 0.38, 0.38, 1.0))
-	# Boss is drawn bigger and stands out with a golden outline box.
+	# Boss is drawn bigger (parent is Node2D, so scale is the size control).
 	scale = Vector2(1.45, 1.45)
-	if body_rect != null:
-		body_rect.custom_minimum_size = Vector2(64.0, 64.0)
 	if status_label != null:
 		status_label.add_theme_font_size_override("font_size", 24)
 		status_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.35, 1.0))
@@ -167,7 +166,7 @@ func advance(delta: float, characters: Array, bounds: Rect2) -> void:
 			target = c
 
 	if target != null and nearest_dist <= aggro_radius:
-		is_chasing = true
+		_set_chasing(true)
 		if nearest_dist > ATTACK_RANGE:
 			var dir := (target.position - position).normalized()
 			position = _clamp_to_bounds(position + dir * move_speed * CHASE_SPEED_MULT * delta, bounds)
@@ -181,7 +180,7 @@ func advance(delta: float, characters: Array, bounds: Rect2) -> void:
 			_flash_attack()
 		return
 
-	is_chasing = false
+	_set_chasing(false)
 	_wander_timer -= delta
 	if _wander_timer <= 0.0 or position.distance_to(_wander_target) < 14.0:
 		_wander_timer = randf_range(1.8, 3.4)
@@ -253,24 +252,34 @@ func _update_visuals() -> void:
 			status_label.text = "Đuổi theo" if is_chasing else type_label
 
 
-func _flash_hit() -> void:
+func _set_chasing(value: bool) -> void:
+	if is_chasing == value:
+		return
+	is_chasing = value
+	_update_visuals()
+
+
+func _flash_scale(peak: float, in_time: float, out_time: float) -> void:
 	var target: Node = sprite if (sprite != null and sprite.visible) else body_rect
 	if target == null:
 		return
 	var base_scale: Vector2 = _base_sprite_scale if target == sprite else Vector2.ONE
-	var tween := create_tween()
-	tween.tween_property(target, "scale", base_scale * 1.12, 0.07)
-	tween.tween_property(target, "scale", base_scale, 0.1)
+	# Kill the running tween first so rapid hits do not stack scale offsets.
+	if _flash_tween != null and _flash_tween.is_valid():
+		_flash_tween.kill()
+	_flash_tween = null
+	target.scale = base_scale
+	_flash_tween = create_tween()
+	_flash_tween.tween_property(target, "scale", base_scale * peak, in_time)
+	_flash_tween.tween_property(target, "scale", base_scale, out_time)
+
+
+func _flash_hit() -> void:
+	_flash_scale(1.12, 0.07, 0.1)
 
 
 func _flash_attack() -> void:
-	var target: Node = sprite if (sprite != null and sprite.visible) else body_rect
-	if target == null:
-		return
-	var base_scale: Vector2 = _base_sprite_scale if target == sprite else Vector2.ONE
-	var tween := create_tween()
-	tween.tween_property(target, "scale", base_scale * 1.22, 0.09)
-	tween.tween_property(target, "scale", base_scale, 0.14)
+	_flash_scale(1.22, 0.09, 0.14)
 
 
 func _play_purified_effect() -> void:

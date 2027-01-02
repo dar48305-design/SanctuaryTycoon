@@ -9,6 +9,13 @@ const BELIEVER_AVG_HP_MULT := 1.25
 const BELIEVER_AVG_REWARD_MULT := 1.2
 const BASE_EXP_PER_KILL := 12.0
 const MIN_SECONDS := 30.0
+# Monster threat model for offline simulation (matches BelieverEntity averages).
+const BELIEVER_AVG_DAMAGE := 7.0
+const BELIEVER_AVG_ATTACK_INTERVAL := 1.15
+const BELIEVER_AVG_ATTACKERS := 1.5
+const HP_FLEE_RATIO := 0.35
+const HP_REST_TARGET_RATIO := 0.9
+const FLEE_EXTRA_TIME := 4.0
 
 
 static func simulate(seconds: float, apply: bool = true) -> Dictionary:
@@ -105,6 +112,11 @@ static func simulate(seconds: float, apply: bool = true) -> Dictionary:
 			dps *= 1.45
 		var avg_hp := base_hp * hp_mult * BELIEVER_AVG_HP_MULT
 		var kill_time := maxf(0.8, avg_hp / dps)
+		var max_hp := maxf(1.0, float(eff.get("max_hp", 100.0)))
+		# Incoming damage per second from the zone's monsters (same formula as BelieverEntity).
+		var monster_dps := BELIEVER_AVG_DAMAGE * pow(maxf(0.5, hp_mult), 0.6) * float(mods.get("monster_damage_mult", 1.0)) / BELIEVER_AVG_ATTACK_INTERVAL * BELIEVER_AVG_ATTACKERS
+		var hp_budget := max_hp * (1.0 - HP_FLEE_RATIO)
+		var hp_active_time := hp_budget / maxf(0.01, monster_dps)
 		var max_stam := maxf(1.0, float(eff.get("max_stamina", 100.0)))
 		var rest_rate := maxf(1.0, float(eff.get("rest_rate", 14.0)))
 		var drain := float(zone_data.get("stamina_drain_per_purify", 12.0))
@@ -112,13 +124,19 @@ static func simulate(seconds: float, apply: bool = true) -> Dictionary:
 		var stam_per_kill := maxf(2.0, kill_time / 0.55 * drain * 0.28)
 		var kills_per_bar := maxf(1.0, max_stam / stam_per_kill)
 		var active_time := kills_per_bar * kill_time
+		# A weak character flees at low HP before the stamina bar is empty.
+		var active_limit := minf(active_time, hp_active_time)
+		var hp_limited := hp_active_time < active_time
+		var heal_time := max_hp * (HP_REST_TARGET_RATIO - HP_FLEE_RATIO) / maxf(1.0, rest_rate * 0.8)
 		var rest_time := max_stam / rest_rate
-		var cycle := active_time + rest_time
+		if hp_limited:
+			rest_time = maxf(rest_time, heal_time) + FLEE_EXTRA_TIME
+		var cycle := maxf(1.0, active_limit + rest_time)
 
 		var full_cycles: float = floor(seconds / cycle)
-		var kills_f: float = full_cycles * kills_per_bar
+		var kills_f: float = full_cycles * (active_limit / kill_time)
 		var leftover: float = seconds - full_cycles * cycle
-		kills_f += floor(minf(leftover, active_time) / kill_time)
+		kills_f += floor(minf(leftover, active_limit) / kill_time)
 
 		# Extra helpers share one zone: small penalty so stacking is not free.
 		var n_chars := int(zone_counts.get(zid, 1))
@@ -193,8 +211,20 @@ static func simulate(seconds: float, apply: bool = true) -> Dictionary:
 	if int(summary["gold"]) > 0:
 		gm.add_quest_progress("gold_earned", int(summary["gold"]))
 	if auto_dispatch:
-		for cid_raw in assign.keys():
-			gm.assign_character_zone(str(cid_raw), int(assign[cid_raw]))
+		# Auto-dispatch only moves characters on the map; it must not farm the
+		# daily "dispatch" quest while the app is closed.
+		var moved := false
+		for entry in entries:
+			if typeof(entry) != TYPE_DICTIONARY:
+				continue
+			var cid := str((entry as Dictionary).get("id", ""))
+			if not assign.has(cid):
+				continue
+			if int((entry as Dictionary).get("current_zone", 0)) == 0:
+				(entry as Dictionary)["current_zone"] = int(assign[cid])
+				moved = true
+		if moved:
+			gm.characters_changed.emit(gm.characters)
 	gm.mark_dirty()
 	return summary
 
