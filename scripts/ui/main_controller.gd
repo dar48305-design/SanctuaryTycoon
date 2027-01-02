@@ -42,11 +42,18 @@ var _rate_timer: float = 0.0
 @onready var inventory_manager: InventoryManager = $InventoryManager
 @onready var zone_manager: ZoneManager = $ZoneManager
 
+@onready var safe_layout: Control = $SafeLayout
+
 var _zone_views: Dictionary = {}
 var _nav_buttons: Dictionary = {}
 
+const SAFE_MARGIN := 36.0
+
 
 func _ready() -> void:
+	_apply_safe_area()
+	if not get_viewport().size_changed.is_connected(_apply_safe_area):
+		get_viewport().size_changed.connect(_apply_safe_area)
 	_zone_views = {
 		1: zone_view_1,
 		2: zone_view_2,
@@ -109,13 +116,15 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	# UI timers use real time so 2x speed does not make the clock/toast run twice as fast.
+	var ui_delta := delta / maxf(0.01, Engine.time_scale)
 	if _toast_timer > 0.0:
-		_toast_timer -= delta
+		_toast_timer -= ui_delta
 		if _toast_timer <= 0.0 and toast_label != null:
 			toast_label.modulate.a = 0.45
 	_tick_auto_dispatch(delta)
-	_afk_seconds += delta
-	_strip_timer += delta
+	_afk_seconds += ui_delta
+	_strip_timer += ui_delta
 	if _strip_timer >= 0.5:
 		_strip_timer = 0.0
 		_rate_timer += 0.5
@@ -253,6 +262,8 @@ func _toggle_mute() -> void:
 
 func _toggle_auto_dispatch() -> void:
 	GameManager.auto_dispatch = not GameManager.auto_dispatch
+	# Sync meta right away so AfkProgress (rate strip, time skip) sees the new value.
+	GameManager.meta["auto_dispatch"] = GameManager.auto_dispatch
 	GameManager.mark_dirty()
 	_auto_dispatch_timer = 0.0
 	_show_toast("Tự động ra bãi: %s" % ("Bật" if GameManager.auto_dispatch else "Tắt"))
@@ -498,6 +509,30 @@ func _show_area(area_id: int) -> void:
 			var zid := int(id_key)
 			var locked := zid > 0 and not GameManager.is_zone_unlocked(zid)
 			btn.disabled = (zid == area_id) or locked
+
+
+## Keeps the HUD clear of notches and Android navigation bars using the real safe area.
+func _apply_safe_area() -> void:
+	if safe_layout == null:
+		return
+	var view_size := get_viewport().get_visible_rect().size
+	var win_px := DisplayServer.window_get_size()
+	var safe := DisplayServer.get_display_safe_area()
+	var left := SAFE_MARGIN
+	var top := SAFE_MARGIN
+	var right := SAFE_MARGIN
+	var bottom := SAFE_MARGIN
+	if win_px.x > 0 and win_px.y > 0 and safe.size.x > 0 and safe.size.y > 0:
+		var sx := view_size.x / float(win_px.x)
+		var sy := view_size.y / float(win_px.y)
+		left = maxf(SAFE_MARGIN, float(safe.position.x) * sx)
+		top = maxf(SAFE_MARGIN, float(safe.position.y) * sy)
+		right = maxf(SAFE_MARGIN, float(win_px.x - safe.end.x) * sx)
+		bottom = maxf(SAFE_MARGIN, float(win_px.y - safe.end.y) * sy)
+	safe_layout.offset_left = left
+	safe_layout.offset_top = top
+	safe_layout.offset_right = -right
+	safe_layout.offset_bottom = -bottom
 
 
 func _refresh_header() -> void:
