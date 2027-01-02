@@ -151,6 +151,8 @@ func _connect_signals() -> void:
 
 	zone_manager.loot_collected.connect(_on_loot_collected)
 	zone_manager.zone_stats_updated.connect(_on_zone_stats_updated)
+	zone_manager.field_boss_spawned.connect(_on_field_boss_spawned)
+	zone_manager.field_boss_defeated.connect(_on_field_boss_defeated)
 
 	GameManager.resources_changed.connect(func(_r: Dictionary) -> void: _refresh_header())
 	GameManager.church_level_changed.connect(func(_c: Dictionary) -> void:
@@ -581,6 +583,16 @@ func _on_zone_stats_updated(zone_id: int, stats: Dictionary) -> void:
 	var z_view: VBoxContainer = _zone_views.get(zone_id, null)
 	if z_view != null:
 		z_view.update_stats(stats)
+
+
+func _on_field_boss_spawned(zone_id: int, boss_name: String) -> void:
+	_show_toast("Bãi %d: TRÙM %s xuất hiện!" % [zone_id, boss_name])
+	_refresh_zone_headers()
+
+
+func _on_field_boss_defeated(zone_id: int, boss_name: String, _summary: String) -> void:
+	_show_toast("Bãi %d: Hạ trùm %s! Nhặt phần thưởng lớn ngay." % [zone_id, boss_name])
+	_refresh_zone_headers()
 
 
 func _on_loot_collected(zone_id: int, summary: String) -> void:
