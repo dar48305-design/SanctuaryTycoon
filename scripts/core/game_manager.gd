@@ -149,6 +149,8 @@ func load_game() -> bool:
 
 	meta = _normalize_meta(data.get("meta", {}))
 	auto_dispatch = bool(meta.get("auto_dispatch", false))
+	# Clamp HP/stamina against effective stats (buildings, star, gear, skills, relics).
+	_clamp_character_vitals()
 	_refresh_daily_quests()
 
 	_dirty = false
@@ -513,9 +515,9 @@ func add_character_exp(char_id: String, amount: float) -> Dictionary:
 	out["star"] = star
 	out["star_up"] = star_up
 	if changed:
-		var stats: Dictionary = entry.get("stats", {})
-		entry["stamina"] = float(stats.get("max_stamina", 100.0))
-		entry["hp"] = float(stats.get("max_hp", 100.0))
+		var eff := get_character_effective_stats(char_id)
+		entry["stamina"] = float(eff.get("max_stamina", entry.get("stats", {}).get("max_stamina", 100.0)))
+		entry["hp"] = float(eff.get("max_hp", entry.get("stats", {}).get("max_hp", 100.0)))
 		characters_changed.emit(characters)
 		character_progressed.emit(char_id, level, star, star_up)
 		mark_dirty()
@@ -595,11 +597,12 @@ func get_priest_buff_multiplier(zone_id: int) -> float:
 	for entry in characters:
 		if typeof(entry) != TYPE_DICTIONARY:
 			continue
-		if str(entry.get("class", "")) != "priest":
+		var class_data := DataLoader.get_class_data(str(entry.get("class", "")))
+		if str(class_data.get("category", "")) != "playable":
 			continue
 		var priest_zone := int(entry.get("current_zone", 0))
 		var eff_raw: Dictionary = entry.get("stats", {})
-		var mult := float(eff_raw.get("buff_multiplier", 1.35))
+		var mult := float(eff_raw.get("buff_multiplier", class_data.get("buff_multiplier", 1.0)))
 		var eq_list: Variant = entry.get("equipped_items", [])
 		if typeof(eq_list) == TYPE_ARRAY:
 			for item_id in eq_list:
@@ -609,8 +612,8 @@ func get_priest_buff_multiplier(zone_id: int) -> float:
 		var skill_totals := get_character_skill_totals(entry)
 		mult += float(skill_totals.get("buff_multiplier_flat", 0.0))
 		var contribution := maxf(0.0, mult - 1.0)
-		# Priests stationed in Church provide global passive support (50% strength);
-		# Priests assigned to a specific zone provide full support there.
+		# Characters stationed in Church provide global passive support (50% strength);
+		# Characters assigned to a specific zone provide full support there.
 		if priest_zone == zone_id:
 			bonus += contribution
 		elif priest_zone == 0:
@@ -718,10 +721,11 @@ func _normalize_character(entry: Dictionary) -> Dictionary:
 	if typeof(raw_skills) == TYPE_DICTIONARY:
 		for k in (raw_skills as Dictionary).keys():
 			skills[str(k)] = str((raw_skills as Dictionary)[k])
+	# Keep the saved values here; load_game() clamps them to effective stats later.
 	var max_stam := maxf(1.0, float(stats.get("max_stamina", 100.0)))
-	var stamina := clampf(float(entry.get("stamina", max_stam)), 0.0, max_stam)
+	var stamina := maxf(0.0, float(entry.get("stamina", max_stam)))
 	var max_hp := maxf(1.0, float(stats.get("max_hp", 100.0)))
-	var hp := clampf(float(entry.get("hp", max_hp)), 0.0, max_hp)
+	var hp := maxf(0.0, float(entry.get("hp", max_hp)))
 	var zone_id := int(entry.get("current_zone", 0))
 	if zone_id < 0 or zone_id > 3:
 		zone_id = 0
@@ -742,6 +746,21 @@ func _normalize_character(entry: Dictionary) -> Dictionary:
 	}
 
 
+## Caps saved HP/stamina with effective stats after meta (relics) and buildings are loaded.
+func _clamp_character_vitals() -> void:
+	for entry in characters:
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		var cid := str(entry.get("id", ""))
+		var eff := get_character_effective_stats(cid)
+		if eff.is_empty():
+			continue
+		var max_hp := maxf(1.0, float(eff.get("max_hp", 100.0)))
+		var max_stam := maxf(1.0, float(eff.get("max_stamina", 100.0)))
+		entry["hp"] = clampf(float(entry.get("hp", max_hp)), 0.0, max_hp)
+		entry["stamina"] = clampf(float(entry.get("stamina", max_stam)), 0.0, max_stam)
+
+
 # --- Relics & daily quests (Evil Hunter Tycoon style collection/quests) -----------
 
 func _default_meta() -> Dictionary:
@@ -755,8 +774,10 @@ func _default_meta() -> Dictionary:
 	}
 
 
+## Local calendar day (YYYYMMDD) so daily quests reset at local midnight, not 07:00.
 func _today_index() -> int:
-	return int(Time.get_unix_time_from_system() / 86400.0)
+	var d := Time.get_date_dict_from_system()
+	return int(d.get("year", 1970)) * 10000 + int(d.get("month", 1)) * 100 + int(d.get("day", 1))
 
 
 func _normalize_meta(raw: Variant) -> Dictionary:
